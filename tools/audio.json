@@ -130,6 +130,31 @@
       "prompt": "A ghostly breath of a girl underwater, no words: a soft airy sigh that dissolves into reverb. Eerie but tender.",
       "seconds": 3.5,
       "gain": -4
+    },
+    "grind": {
+      "prompt": "A wooden pole jamming a slow heavy metal turbine underwater: a thick grinding crunch, then the machine strains to a stop. Muffled, deep.",
+      "seconds": 2.2,
+      "gain": -3
+    },
+    "splinter": {
+      "prompt": "One sharp crack of an old wooden pole under strain, underwater, muffled.",
+      "seconds": 0.8,
+      "gain": -4
+    },
+    "swell": {
+      "prompt": "Air rushing through an old rubber hose into a canvas diving suit that slowly swells, creaking, underwater. Soft and hollow.",
+      "seconds": 2.4,
+      "gain": -6
+    },
+    "sluice": {
+      "prompt": "A heavy rusted sluice gate dragged open by a chain underwater, deep metal groan and a surge of water.",
+      "seconds": 3.5,
+      "gain": -4
+    },
+    "ice": {
+      "prompt": "A hand knocking once on thick lake ice from below, a dull thud and a long eerie ringing of the frozen lake.",
+      "seconds": 3.5,
+      "gain": -4
     }
   },
   "music": {

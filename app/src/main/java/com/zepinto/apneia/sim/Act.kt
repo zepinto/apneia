@@ -18,6 +18,8 @@ open class Act(protected val w: World) {
     /** Walls keep the currents out here. */
     open fun sheltered(x: Float, y: Float) = false
     open fun murk(x: Float) = 0f
+    /** The chapter ends here, whatever the place. */
+    open fun finished() = false
     /** A bubble was breathed out or burst here. */
     open fun hear(x: Float, y: Float) {}
 }

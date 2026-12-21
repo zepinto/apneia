@@ -11,6 +11,8 @@ class Bot(private val steps: List<Step>) {
     data object Breathe : Step
     data object Drop : Step
     data object Tap : Step
+    /** Stays at the surface near x, wherever the surface goes. */
+    class Ride(val x: Float, val seconds: Float) : Step
     class Aim(val x: Float, val y: Float) : Step
 
     var index = 0
@@ -38,6 +40,7 @@ class Bot(private val steps: List<Step>) {
             is Hold -> { input.hold = s.on; advance = t > 0.3f }
             is Wait -> advance = t > s.seconds
             Breathe -> { advance = c.lungs >= World.LUNGS; if (t > 20f) stuck = true }
+            is Ride -> { input.mx = ((s.x - c.x) * 2f).coerceIn(-1f, 1f); input.my = -0.8f; advance = t > s.seconds }
             is Aim -> { input.aimX = s.x; input.aimY = s.y; advance = true }
             Tap -> { input.tap = true; advance = true }
             Drop -> { input.drop = true; advance = true }
@@ -67,6 +70,13 @@ class Bot(private val steps: List<Step>) {
             play(94.8f) + listOf(Go(99f, 11.5f), Go(99f, 10f), Breathe) + play(91.4f) + play(88f) + listOf(Go(84f, 11.5f), Go(83f, 10f), Breathe) + play(89.7f) + play(93.1f) +
                 listOf(Go(99f, 11.5f), Go(100f, 10f), Breathe, Wait(2f), Go(102.5f, 14.4f), Go(106f, 14.3f), Go(115.5f, 13.5f), Go(117.5f, 12.1f), Breathe),
             listOf(Go(120f, 13.6f), Go(122.3f, 14.5f), Go(122.4f, 20f), Go(139f, 20f), Go(143f, 20f)))
+
+        private val feed = listOf(Go(68.5f, 12.2f), Hold(true), Go(77.2f, 9.5f, 60f, 2.2f), Hold(false))
+        val dam = listOf(
+            listOf(Go(8f, 6.2f), Go(12f, 6.3f), Go(18.4f, 6.2f), Go(19.3f, 5f), Breathe, Go(20.8f, 11.2f), Go(26.5f, 11.2f), Go(27.6f, 8.9f), Go(33f, 8.8f), Go(36f, 4.8f), Breathe),
+            listOf(Go(39.5f, 8.2f), Go(44.4f, 9.4f), Hold(true), Go(51f, 9.4f), Hold(false), Go(49.5f, 9.4f), Wait(1.2f), Go(58f, 9.4f), Go(63f, 6.8f), Breathe),
+            feed + listOf(Go(65.5f, 8.5f), Go(63f, 6.8f), Breathe, Wait(1f)) + feed + listOf(Wait(2.5f), Go(86f, 11f), Go(90f, 12.2f), Go(99f, 19.5f), Go(102f, 19.5f), Go(104f, 17.8f)),
+            listOf(Ride(106.3f, 9f), Ride(101.7f, 11.5f), Ride(106.3f, 6f), Ride(101.7f, 5f), Ride(106.3f, 12f)))
 
         private val pick = listOf(Hold(true), Hold(false))
         val orchard = listOf(

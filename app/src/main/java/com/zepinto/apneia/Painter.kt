@@ -16,6 +16,8 @@ import com.zepinto.apneia.sim.Apple
 import com.zepinto.apneia.sim.Bubble
 import com.zepinto.apneia.sim.Catfish
 import com.zepinto.apneia.sim.Orchard
+import com.zepinto.apneia.sim.Dam
+import com.zepinto.apneia.sim.DamAct
 import com.zepinto.apneia.sim.OrchardAct
 import com.zepinto.apneia.sim.Profile
 import com.zepinto.apneia.sim.PropKind
@@ -183,7 +185,7 @@ class Painter {
                 val y = p.at(x)
                 val flat = abs(p.at(x + 0.2f) - y) < 0.25f
                 val clump = sin(x * 0.7f) + sin(x * 0.23f + 2f)
-                val indoors = lv.props.any { it.kind == PropKind.ROOM && x > it.x && x < it.x1 }
+                val indoors = lv.props.any { (it.kind == PropKind.ROOM || it.kind == PropKind.GALLERY) && x > it.x && x < it.x1 }
                 if (flat && clump > -0.4f && !indoors) blades += Blade(x, y, (if (down) 0.25f else 0.2f) + r.nextFloat() * (if (y < 0f) 0.25f else 0.55f + 0.2f * clump),
                     r.nextFloat() * 6f, down, 0.02f + r.nextFloat() * 0.03f)
                 x += 0.1f + r.nextFloat() * 0.22f
@@ -256,15 +258,16 @@ class Painter {
         t += dt
         val ch = world.child
         val ending = world.ended
-        val wantH = if (ending >= 0f) 22f else 9.5f
+        val ice = world.level.vista == Vista.ICE
+        val wantH = if (ending >= 0f) (if (ice) 13f else 22f) else 9.5f
         viewH += (wantH - viewH) * (1 - exp(-dt * (if (ending >= 0f) 0.35f else 2f)))
         val k = 1 - exp(-dt * 1.9f)
-        camX += (ch.x + ch.facing * 1.1f + ch.vx * 0.7f + (if (ending >= 0f) 7f else 0f) - camX) * k
+        camX += (ch.x + ch.facing * 1.1f + ch.vx * 0.7f + (if (ending >= 0f && !ice) 7f else 0f) - camX) * k
         shake = maxOf(0f, shake - dt * 1.2f)
         camX += sin(t * 71f) * shake * 0.09f
         camY += sin(t * 83f) * shake * 0.09f
         // Rather water above than black ground below.
-        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) 6f else 0f)
+        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) (if (ice) 3f else 6f) else 0f)
         if (ending < 0f && ch.y > 0f) wantY = minOf(wantY, maxOf(world.level.ground.at(camX), ch.y + 0.4f) + 1.9f - viewH / 2)
         camY += (wantY - camY) * k
 
@@ -277,7 +280,7 @@ class Painter {
             if (world.dead in 0f..1.2f && rnd.nextFloat() < dt * 25f) beads += Bead(ch.x, ch.y, 0.03f + rnd.nextFloat() * 0.06f, 3f)
             if (!ch.onLand && !ch.breathing && speed > 1f && rnd.nextFloat() < dt * 1.5f) beads += Bead(ch.x, ch.y, 0.015f + rnd.nextFloat() * 0.02f, 2f)
             // The line of bubbles far out: somebody is breathing.
-            if (ending >= 0f && rnd.nextFloat() < dt * 5f) beads += Bead(ch.x + 13f + rnd.nextFloat() * 0.3f, 27f, 0.06f + rnd.nextFloat() * 0.1f, 14f)
+            if (ending >= 0f && !ice && rnd.nextFloat() < dt * 5f) beads += Bead(ch.x + 13f + rnd.nextFloat() * 0.3f, 27f, 0.06f + rnd.nextFloat() * 0.1f, 14f)
         }
         var i = 0
         while (i < beads.size) {
@@ -328,7 +331,7 @@ class Painter {
         val floor = world.level.ground.at(camX).coerceAtMost(26f)
         for ((i, l) in back.withIndex()) {
             drawLayer(c, l, floor, 0f, 1f - 0.85f * (world.ended / 4f).coerceIn(0f, 1f))
-            if (i == 1) if (world.level.vista == Vista.DAM) damFar(c, world) else village(c, world)
+            if (i == 1) when (world.level.vista) { Vista.DAM -> damFar(c, world); Vista.VILLAGE -> village(c, world); else -> {} }
             fill.color = grey(120, 0.05f); c.drawRect(left, maxOf(0f, top), right, bottom, fill)
         }
         // Light falling from the surface.
@@ -405,6 +408,7 @@ class Painter {
             while (x < right + 0.3f) {
                 val y = wave(x)
                 val hidden = world.level.roofs.any { x > it.xs[0] && x < it.xs.last() } || world.level.ground.at(x) < y - 0.05f ||
+                    world.level.masonry.any { it.y0 < -1f && x > it.x0 && x < it.x1 } ||
                     world.level.props.any { it.kind == PropKind.JETTY && x > it.x && x < it.x1 }
                 if (hidden) first = true else { if (first) path.moveTo(x, y) else path.lineTo(x, y); first = false }
                 x += 0.3f
@@ -469,6 +473,7 @@ class Painter {
                 PropKind.TREES -> {}
                 PropKind.ROOM -> room(c, p.x, p.y, p.x1, p.y1)
                 PropKind.CHAIR -> chair(c, p.x, p.y)
+                PropKind.GALLERY -> gallery(c, p.x, p.y, p.x1, p.y1)
                 PropKind.WALLS -> terraces(c, world, p.x, p.x1)
             }
         }
@@ -497,6 +502,7 @@ class Painter {
             if (v.refill == Refill.SPIDER) spider(c, world, v.x, y, v.fill)
         }
         (world.act as? VillageAct)?.let { village3(c, world, it) }
+        (world.act as? DamAct)?.let { dam(c, world, it); iceLid(c, world, it) }
         (world.act as? OrchardAct)?.let { orchard(c, world, it) }
         for ((i, p) in lv.lost.withIndex()) if (!world.lostTaken[i]) {
             val y = p[1] + sin(t * 1.3f) * 0.08f
@@ -697,7 +703,7 @@ class Painter {
 
     private fun streaks(c: Canvas, world: World) {
         for ((q, k) in world.level.currents.withIndex()) {
-            if (!world.act.currentOn(k.id) || k.x1 < left || k.x0 > right) continue
+            if (k.id >= Dam.HIDDEN || !world.act.currentOn(k.id) || k.x1 < left || k.x0 > right) continue
             val wide = k.x1 - k.x0; val tall = k.y1 - k.y0
             val n = (wide * tall * 0.3f).toInt()
             for (i in 0 until n) {
@@ -744,6 +750,18 @@ class Painter {
             }
             x += 4.3f; i++
         }
+    }
+
+    /** Bare concrete, joints and a few dead lamps. */
+    private fun gallery(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) {
+        fill.color = grey(44, 0.7f); c.drawRect(x0, y0, x1, y1, fill)
+        var q = x0 + 5f
+        while (q < x1) { if (q > left - 5f && q < right + 5f) halo(c, q, y0 + 3.4f, 4.6f, 0.34f); q += 9f }
+        line.color = grey(6, 0.5f); line.strokeWidth = 0.05f
+        var x = x0 + 2f
+        while (x < x1) { if (x > left && x < right) c.drawLine(x, y0, x, y1, line); x += 4f }
+        var y = y0 + 1.6f
+        while (y < y1) { c.drawLine(maxOf(x0, left), y, minOf(x1, right), y, line); y += 2.4f }
     }
 
     private fun chair(c: Canvas, x: Float, y: Float) {
@@ -843,6 +861,130 @@ class Painter {
         for (i in 0..5) c.drawRect(x + 2.5f + i * 3.4f, 25f, x + 3.5f + i * 3.4f, 28.5f, fill)
         line.color = grey(60, 0.5f); line.strokeWidth = 0.07f
         for (i in 0..7) c.drawLine(x - i * 0.35f, 4f + i * 5f, x + 60f, 4f + i * 5f, line)
+    }
+
+    // ---- the Dam ----
+
+    private fun dam(c: Canvas, world: World, a: DamAct) {
+        // The intakes all look alike.
+        for (q in Dam.intakes) if (q[1] > left && q[0] < right) for (roof in 0..1) {
+            val y0 = if (roof == 1) 4.75f else 12.8f; val y1 = y0 + 0.45f
+            fill.color = black; c.drawRect(q[0] - 0.2f, y0, q[1] + 0.2f, y1, fill)
+            line.color = grey(130, 0.6f); line.strokeWidth = 0.06f
+            var x = q[0] + 0.1f
+            while (x < q[1]) { c.drawLine(x, y0 + 0.06f, x, y1 - 0.03f, line); x += 0.3f }
+            val e = if (roof == 1) y1 else y0
+            line.color = grey(150, 0.6f); c.drawLine(q[0] - 0.2f, e, q[1] + 0.2f, e, line)
+        }
+        if (left < 61f && right > 40f) {
+            // The hook, the blades and what is caught in them.
+            line.color = black; line.strokeWidth = 0.09f
+            c.drawLine(Dam.HOOK_X, 6.9f, Dam.HOOK_X, 8.3f, line); c.drawArc(Dam.HOOK_X - 0.36f, 8f, Dam.HOOK_X, 8.5f, 0f, 170f, false, line)
+            val x = Dam.TURBINE_X; val cy = 9.5f
+            halo(c, x + 2.4f, cy, 3f, 0.3f)
+            fill.color = black
+            c.drawRect(x - 1f, 6.9f, x + 1f, 7.35f, fill); c.drawRect(x - 1f, 11.7f, x + 1f, 12.2f, fill)
+            for (k in 0 until 5) {
+                val g = a.angle + k * 1.2566f; val s = sin(g); val co = kotlin.math.cos(g)
+                path.rewind(); path.moveTo(x - 0.12f, cy); path.lineTo(x - 0.1f + s * 0.42f, cy + co * 2.2f); path.lineTo(x + 0.22f + s * 0.42f, cy + co * 2.2f); path.lineTo(x + 0.12f, cy); path.close()
+                c.drawPath(path, fill)
+                line.color = grey(150, 0.25f + 0.25f * s); line.strokeWidth = 0.03f; c.drawLine(x + 0.12f, cy, x + 0.22f + s * 0.42f, cy + co * 2.2f, line)
+            }
+            c.drawOval(x - 0.65f, cy - 0.42f, x + 0.5f, cy + 0.42f, fill); c.drawRect(x + 0.4f, cy - 0.14f, x + 1.6f, cy + 0.14f, fill); c.drawRect(x + 1.35f, 6.9f, x + 1.6f, 12.1f, fill)
+            if (a.straw != DamAct.Straw.GONE) straw(c, a)
+        }
+        if (left < 92f && right > 74f) diver(c, world, a)
+        // The shaft: air above, water climbing, and the beams.
+        if (right > Dam.SHAFT_X0 && left < Dam.SHAFT_X1) {
+            val lv = world.level.pockets[3].level
+            fill.color = grey(200, 0.1f); c.drawRect(Dam.SHAFT_X0, 0f, Dam.SHAFT_X1, lv, fill)
+            for (k in 0..2) { fill.color = grey(255, 0.05f); c.drawRect(Dam.SHAFT_X0 + 1f + k * 0.8f, 0f, Dam.SHAFT_X1 - 1f - k * 0.8f, lv, fill) }
+            for (i in a.beamY.indices) {
+                val y = a.beamY[i]; if (y < -5f || y > 24f) continue
+                val x0 = if (Dam.beamSide[i] == 0) Dam.SHAFT_X0 else Dam.SHAFT_X1 - 4f
+                if (y <= 0.31f) {
+                    // Dust shows which side comes down.
+                    for (k in 0 until 26) {
+                        var f = hash(k, i) + t * (0.5f + 0.3f * hash(k, 7)); f -= Math.floor(f.toDouble()).toFloat()
+                        fill.color = grey(240, 0.75f * (1f - f)); c.drawCircle(x0 + hash(k, 3) * 4f, lv * f, 0.03f + 0.03f * hash(k, 5), fill)
+                    }
+                } else {
+                    fill.color = black; c.drawRect(x0, y - 0.3f, x0 + 4f, y + 0.3f, fill)
+                    line.color = grey(140, 0.6f); line.strokeWidth = 0.04f; c.drawLine(x0, y - 0.3f, x0 + 4f, y - 0.3f, line); c.drawLine(x0, y + 0.12f, x0 + 4f, y + 0.12f, line)
+                }
+            }
+        }
+    }
+
+    private fun straw(c: Canvas, a: DamAct) {
+        val jam = a.straw == DamAct.Straw.JAM
+        c.save(); c.translate(a.sx, a.sy + (if (jam) sin(t * 60f) * 0.03f * (1f + a.strawT * 0.3f) else 0f))
+        c.rotate(if (jam) 24f else sin(t * 0.8f) * 9f)
+        line.color = black; line.strokeWidth = 0.13f
+        c.drawLine(0f, -1.1f, 0f, 1.4f, line); c.drawLine(-0.85f, -0.35f, 0.85f, -0.35f, line)
+        fill.color = black
+        path.rewind(); path.moveTo(-0.7f, -0.5f); path.lineTo(0.7f, -0.5f); path.lineTo(0.62f, -0.1f); path.lineTo(0.3f, -0.15f)
+        for (k in 0..4) path.lineTo(0.42f - k * 0.21f, 0.75f + (if (k % 2 == 0) 0.25f else 0f) + sin(t * 2f + k) * 0.06f)
+        path.lineTo(-0.3f, -0.15f); path.lineTo(-0.62f, -0.1f); path.close(); c.drawPath(path, fill)
+        c.drawCircle(0f, -0.82f, 0.25f, fill); c.drawRect(-0.42f, -1.06f, 0.42f, -0.98f, fill); c.drawRect(-0.22f, -1.35f, 0.22f, -1f, fill)
+        fill.color = grey(190, 0.7f); c.drawCircle(-0.08f, -0.83f, 0.035f, fill); c.drawCircle(0.1f, -0.83f, 0.035f, fill)
+        if (jam && a.strawT > DamCrack) { line.color = grey(230, 0.8f); line.strokeWidth = 0.03f; c.drawLine(-0.07f, 0.9f, 0.06f, 1f, line); if (a.strawT > DamCrack * 2) c.drawLine(-0.07f, 0.55f, 0.07f, 0.68f, line) }
+        c.restore()
+    }
+
+    private val DamCrack = Dam.JAM / 3f
+
+    private fun diver(c: Canvas, world: World, a: DamAct) {
+        val x = Dam.SUIT_X; val g = 13f; val s = a.stand
+        // Folded over its boots when empty, a tall swollen figure when full.
+        val hipY = g - 0.7f - 0.75f * s; val chestY = hipY - 0.45f - 0.8f * s; val lean = (1f - s) * 0.75f
+        val headX = x - lean * 1.3f; val headY = chestY - 0.35f - 0.25f * s; val fat = 0.24f + 0.2f * s
+        // The torn hose, from the roof down to its funnel.
+        line.color = black; line.strokeWidth = 0.14f
+        path.rewind(); path.moveTo(headX, headY - 0.3f); path.cubicTo(headX, 7.6f, x - 1.6f, 7f, Dam.HOSE_X + 2.2f, 7.25f); path.quadTo(Dam.HOSE_X + 0.4f, 7.3f, Dam.HOSE_X, Dam.HOSE_Y - 0.55f); c.drawPath(path, line)
+        val full = (a.air / Dam.SUIT_AIR).coerceIn(0f, 1f)
+        halo(c, Dam.HOSE_X, Dam.HOSE_Y, 1.3f, 0.35f + 0.35f * full)
+        fill.color = black
+        path.rewind(); path.moveTo(Dam.HOSE_X - 0.1f, Dam.HOSE_Y - 0.65f); path.lineTo(Dam.HOSE_X - 0.75f, Dam.HOSE_Y); path.lineTo(Dam.HOSE_X + 0.75f, Dam.HOSE_Y); path.lineTo(Dam.HOSE_X + 0.1f, Dam.HOSE_Y - 0.65f); path.close(); c.drawPath(path, fill)
+        line.color = grey(200, 0.7f); line.strokeWidth = 0.045f; c.drawLine(Dam.HOSE_X - 0.75f, Dam.HOSE_Y, Dam.HOSE_X + 0.75f, Dam.HOSE_Y, line)
+        // The gate and its chain.
+        val gy = a.gate * 4.5f
+        fill.color = black; c.drawRect(Dam.GATE_X - 0.3f, 6.5f - gy, Dam.GATE_X + 0.3f, 13.2f - gy, fill)
+        line.color = grey(90, 0.7f); line.strokeWidth = 0.05f
+        for (k in 0..5) if (7.4f + k - gy > 7f) c.drawLine(Dam.GATE_X - 0.3f, 7.4f + k - gy, Dam.GATE_X + 0.3f, 7.4f + k - gy, line)
+        halo(c, headX, chestY, 2.2f, 0.25f + 0.3f * s)
+        // Legs and boots.
+        line.color = black; line.strokeWidth = fat * 1.5f
+        c.drawLine(x - 0.3f, g - 0.2f, x - 0.2f - lean * 0.3f, hipY, line); c.drawLine(x + 0.35f, g - 0.2f, x + 0.15f - lean * 0.3f, hipY, line)
+        fill.color = black; c.drawRect(x - 0.7f, g - 0.28f, x - 0.05f, g + 0.05f, fill); c.drawRect(x + 0.1f, g - 0.28f, x + 0.75f, g + 0.05f, fill)
+        // Body.
+        path.rewind(); path.moveTo(x - 0.45f - lean * 0.3f - fat * 0.5f, hipY + 0.15f); path.quadTo(headX - 0.55f - fat, (hipY + chestY) / 2, headX - 0.38f, chestY - 0.12f); path.lineTo(headX + 0.38f, chestY - 0.12f)
+        path.quadTo(headX + 0.55f + fat, (hipY + chestY) / 2, x + 0.4f - lean * 0.3f + fat * 0.5f, hipY + 0.15f); path.close(); c.drawPath(path, fill)
+        // Arms: one on the chain, one that may lift.
+        val up = if (a.wave > 0.8f) minOf(1f, (a.wave - 0.8f) / 1.5f) * (1f - ((a.wave - 7f) / 2f).coerceIn(0f, 1f)) else 0f
+        val hx = x + 1f; val hy = chestY + 0.75f - 0.55f * s
+        line.color = black; line.strokeWidth = fat
+        c.drawLine(headX + 0.4f, chestY + 0.05f, hx, hy, line)
+        val wx = headX - 0.75f - 0.25f * up; val wy = chestY + 0.95f - 2.1f * up
+        c.drawLine(headX - 0.4f, chestY + 0.05f, headX - 0.85f, chestY + 0.45f - 0.4f * up, line); c.drawLine(headX - 0.85f, chestY + 0.45f - 0.4f * up, wx + sin(t * 1.6f) * 0.12f * up, wy, line)
+        line.strokeWidth = 0.06f; line.color = grey(70)
+        path.rewind(); path.moveTo(hx, hy); path.quadTo((hx + Dam.GATE_X) / 2, maxOf(hy, 12.4f - gy) + 0.7f * (1f - s), Dam.GATE_X - 0.25f, 12.4f - gy); c.drawPath(path, line)
+        // Helmet with its three windows.
+        fill.color = black; c.drawCircle(headX, headY, 0.46f, fill); c.drawRect(headX - 0.42f, headY + 0.28f, headX + 0.42f, headY + 0.5f, fill)
+        fill.color = grey(235, 0.12f + 0.75f * full); c.drawCircle(headX - 0.1f, headY - 0.02f, 0.2f, fill); c.drawOval(headX + 0.24f, headY - 0.13f, headX + 0.38f, headY + 0.13f, fill)
+        line.color = black; line.strokeWidth = 0.035f; c.drawLine(headX - 0.1f, headY - 0.22f, headX - 0.1f, headY + 0.18f, line); c.drawLine(headX - 0.3f, headY - 0.02f, headX + 0.1f, headY - 0.02f, line)
+    }
+
+    /** It looked like the surface. */
+    private fun iceLid(c: Canvas, world: World, a: DamAct) {
+        if (top > 1f || right < Dam.SHAFT_X0 || left > Dam.SHAFT_X1) return
+        val x0 = Dam.SHAFT_X0; val x1 = Dam.SHAFT_X1
+        fill.color = grey(212); c.drawRect(x0, -0.75f, x1, 0.02f, fill)
+        fill.color = grey(150, 0.6f); c.drawRect(x0, -4f, x1, -0.75f, fill)
+        for (k in 0..3) { fill.color = grey(255, 0.12f); c.drawRect(x0, -0.05f, x1, 0.5f + k * 0.6f, fill) }
+        line.color = grey(90, 0.6f); line.strokeWidth = 0.025f
+        for (k in 0..6) { val x = x0 + 0.6f + k * 1.15f; c.drawLine(x, 0f, x + (hash(k, 1) - 0.5f) * 1.6f, -0.7f, line); c.drawLine(x + 0.2f, -0.35f, x + 0.9f * hash(k, 2), -0.1f, line) }
+        line.color = grey(255, 0.9f); line.strokeWidth = 0.05f; c.drawLine(x0, 0.02f, x1, 0.02f, line)
     }
 
     // ---- the Orchard ----

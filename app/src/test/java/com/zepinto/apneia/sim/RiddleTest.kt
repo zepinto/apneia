@@ -165,4 +165,35 @@ class RiddleTest {
         for (n in Village.tune) blow(n)
         assertTrue(a.open)
     }
+
+    // ---- the Dam ----
+
+    private fun dam(cp: Int, vararg s: Step) = play(cp, s.toList(), Dam.level())
+
+    @Test fun damCanBeFinished() {
+        val r = play(0, Bot.dam.flatten(), Dam.level())
+        assertTrue(r.toString(), r.w.ended >= 0f)
+        assertEquals(3, r.w.checkpoint)
+    }
+
+    @Test fun eachPartOfTheDamLeavesBreath() {
+        for (cp in 0..3) { val r = play(cp, Bot.dam[cp], Dam.level()); assertTrue("part $cp $r", (r.bot.done || r.w.ended >= 0f) && r.minLungs > 2.5f) }
+    }
+
+    @Test fun aStraightLineThroughTheIntakesFails() {
+        for (y in listOf(6.3f, 7f, 8.8f, 10f, 11.2f)) assertTrue("y $y", dam(0, Go(7f, y), Go(34f, y, 25f)).let { it.died && it.minLungs > 0f })
+    }
+
+    @Test fun aBubbleShowsThePull() {
+        val w = World(Dam.level())
+        val b = Bubble(14.7f, 9.5f, 3f); w.bubbles += b
+        repeat(60) { w.step(Input()) }
+        assertTrue("${b.y}", b.y > 10f)
+    }
+
+    @Test fun theBladesKill() = assertTrue(dam(1, Go(39.5f, 8.2f), Go(58f, 9.4f)).let { it.died && it.minLungs > 5f })
+
+    @Test fun theGateHoldsOnOneBubble() = assertTrue(play(2, Bot.dam[2].take(4) + Go(86f, 11f) + Go(92f, 13f, 5f), Dam.level()).let { it.w.child.x < 87f })
+
+    @Test fun theBeamsHitWhoeverWaits() = assertTrue(dam(3, Ride(106.3f, 40f)).died && dam(3, Ride(101.7f, 40f)).died && dam(3, Ride(104f, 40f)).died)
 }

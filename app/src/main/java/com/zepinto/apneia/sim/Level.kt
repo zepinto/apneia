@@ -55,7 +55,7 @@ class Profile(raw: FloatArray, noise: Float, seed: Int, step: Float = 0.8f) {
     }
 }
 
-class AirPocket(val x0: Float, val x1: Float, val top: Float, val level: Float)
+class AirPocket(val x0: Float, val x1: Float, val top: Float, var level: Float)
 enum class Tangle { NET, ROOTS, WEED }
 class SlowZone(val x0: Float, val x1: Float, val kind: Tangle)
 class Checkpoint(val x0: Float, val x1: Float, val x: Float, val y: Float)
@@ -74,7 +74,7 @@ class Current(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val vx
 class Murk(val x0: Float, val x1: Float, val density: Float)
 
 class VesselSpec(val x: Float, val y: Float, val volume: Float, val refill: Refill)
-enum class PropKind { JETTY, BOAT, GATE, SHOES, TREES, WALLS, ROOM, CHAIR }
+enum class PropKind { JETTY, BOAT, GATE, SHOES, TREES, WALLS, ROOM, CHAIR, GALLERY }
 /** What opens up in the distance when the chapter ends. */
 enum class Vista { VILLAGE, DAM, ICE, BELL }
 /** Something to draw; x, y, x1, y1 mean what the kind needs. */

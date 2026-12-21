@@ -9,7 +9,7 @@ import kotlin.math.hypot
 class Input(var mx: Float = 0f, var my: Float = 0f, var hold: Boolean = false, var aimX: Float = 0f,
     var aimY: Float = 0f, var tap: Boolean = false, var drop: Boolean = false)
 
-enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH, PIPE, CHIME, WRONG, HISS, WHISPER }
+enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH, PIPE, CHIME, WRONG, HISS, WHISPER, GRIND, SPLINTER, SWELL, SLUICE, ICE }
 
 /** air is counted in seconds of breath at the surface; depth squeezes it into volume(). */
 class Bubble(var x: Float, var y: Float, var air: Float) {
@@ -121,7 +121,7 @@ class World(val level: Level = Shore.level()) {
             return
         }
         var mx = input.mx; var my = input.my
-        if (ended >= 0f) { ended += DT; mx = 0.45f; my = 0.05f }
+        if (ended >= 0f) { ended += DT; if (level.vista == Vista.ICE) { mx = 0f; my = -0.3f } else { mx = 0.45f; my = 0.05f } }
         val m = hypot(mx, my)
         if (m > 1f) { mx /= m; my /= m }
         if (abs(mx) > 0.15f) child.facing = if (mx > 0) 1f else -1f
@@ -133,7 +133,7 @@ class World(val level: Level = Shore.level()) {
         stepThings()
         act.step()
 
-        if (ended < 0f && child.x > level.endX) { letGo(); act.letGo(); ended = 0f; sounds += Sound.END }
+        if (ended < 0f && (child.x > level.endX || act.finished())) { letGo(); act.letGo(); ended = 0f; sounds += Sound.END }
         for (i in level.lost.indices) if (!lostTaken[i] && hypot(child.x - level.lost[i][0], child.y - level.lost[i][1]) < 0.7f) {
             lostTaken[i] = true; sounds += Sound.LOST
         }
