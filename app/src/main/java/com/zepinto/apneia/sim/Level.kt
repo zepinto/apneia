@@ -61,8 +61,20 @@ class SlowZone(val x0: Float, val x1: Float, val kind: Tangle)
 class Checkpoint(val x0: Float, val x1: Float, val x: Float, val y: Float)
 enum class Refill { SPIDER, VENT }
 
+/** Moving water: anything inside drifts at vx, vy (m/s), softly near the edges. */
+class Current(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val vx: Float, val vy: Float, val id: Int = 0) {
+    fun strength(x: Float, y: Float): Float {
+        val e = minOf(minOf(x - x0, x1 - x), minOf(y - y0, y1 - y))
+        if (e <= 0f) return 0f
+        val t = minOf(1f, e / 0.8f)
+        return t * t * (3 - 2 * t)
+    }
+}
+/** Cloudy water between x0 and x1; density 0 to 1. */
+class Murk(val x0: Float, val x1: Float, val density: Float)
+
 class VesselSpec(val x: Float, val y: Float, val volume: Float, val refill: Refill)
-enum class PropKind { JETTY, BOAT, GATE, SHOES, TREES }
+enum class PropKind { JETTY, BOAT, GATE, SHOES, TREES, WALLS }
 /** Something to draw; x, y, x1, y1 mean what the kind needs. */
 class Prop(val kind: PropKind, val x: Float, val y: Float, val x1: Float = x, val y1: Float = y)
 
@@ -82,18 +94,23 @@ class Level(
     /** Lost breaths hidden in the chapter, as x, y. */
     val lost: List<FloatArray>,
     val endX: Float,
+    val currents: List<Current> = emptyList(),
+    val murk: List<Murk> = emptyList(),
+    /** What moves and thinks in this chapter. */
+    val act: (World) -> Act = { Act(it) },
 ) {
     val solids: List<Solid> = listOf(ground.solid(ground.ys.max() + 30f)) + roofs.map { it.solid(-8f) } + blocks
 
     fun inSlow(x: Float, y: Float) = y > 0.3f && slow.any { x > it.x0 && x < it.x1 }
 
     /** Pushes a circle out of the solids. out = x, y, nx, ny of the last contact (0, 0 when free). */
-    fun resolve(x: Float, y: Float, r: Float, out: FloatArray) {
+    fun resolve(x: Float, y: Float, r: Float, out: FloatArray, moving: List<Solid> = emptyList()) {
         var px = x; var py = y
         out[2] = 0f; out[3] = 0f
         for (iter in 0 until 3) {
             var hit = false
-            for (s in solids) {
+            for (k in 0 until solids.size + moving.size) {
+                val s = if (k < solids.size) solids[k] else moving[k - solids.size]
                 if (px + r < s.x0 || px - r > s.x1 || py + r < s.y0 || py - r > s.y1) continue
                 val p = s.pts
                 var inside = false
@@ -115,8 +132,8 @@ class Level(
                 val d = sqrt(best)
                 if (!inside && d >= r) continue
                 if (d < 1e-6f) continue
-                val k = if (inside) -1f else 1f
-                val nx = (px - qx) / d * k; val ny = (py - qy) / d * k
+                val side = if (inside) -1f else 1f
+                val nx = (px - qx) / d * side; val ny = (py - qy) / d * side
                 px = qx + nx * r; py = qy + ny * r
                 out[2] = nx; out[3] = ny
                 hit = true

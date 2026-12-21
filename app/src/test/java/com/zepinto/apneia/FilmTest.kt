@@ -21,10 +21,11 @@ class FilmTest {
         val arg = System.getProperty("film").orEmpty()
         assumeTrue(arg.isNotEmpty())
         val dir = File(System.getProperty("filmDir")!!).apply { mkdirs() }
-        val w = World()
+        val (chapter, cp) = (arg.split("-").map { it.toInt() } + 0).take(2)
+        val w = World(chapters[chapter].level()).apply { respawn(cp, true) }
         val p = Painter()
         p.reset(w)
-        val bot = Bot(Bot.chapter)
+        val bot = Bot(chapters[chapter].bot.drop(cp).flatten())
         val bmp = Bitmap.createBitmap(1600, 720, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         var n = 0; var frame = 0; var spent = 0L

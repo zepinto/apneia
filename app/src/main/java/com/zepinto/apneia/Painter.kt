@@ -12,7 +12,11 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import com.zepinto.apneia.sim.Apple
 import com.zepinto.apneia.sim.Bubble
+import com.zepinto.apneia.sim.Catfish
+import com.zepinto.apneia.sim.Orchard
+import com.zepinto.apneia.sim.OrchardAct
 import com.zepinto.apneia.sim.Profile
 import com.zepinto.apneia.sim.PropKind
 import com.zepinto.apneia.sim.Refill
@@ -34,6 +38,8 @@ class Painter {
     var camY = -1f
     /** Metres of world from top to bottom of the screen. */
     var viewH = 9.5f
+    /** Set to 1 when something heavy breaks. */
+    var shake = 0f
     private var t = 0f
     private var w = 1f
     private var h = 1f
@@ -231,7 +237,13 @@ class Painter {
         viewH += (wantH - viewH) * (1 - exp(-dt * (if (ending >= 0f) 0.35f else 2f)))
         val k = 1 - exp(-dt * 1.9f)
         camX += (ch.x + ch.facing * 1.1f + ch.vx * 0.7f + (if (ending >= 0f) 7f else 0f) - camX) * k
-        camY += (ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) 6f else 0f) - camY) * k
+        shake = maxOf(0f, shake - dt * 1.2f)
+        camX += sin(t * 71f) * shake * 0.09f
+        camY += sin(t * 83f) * shake * 0.09f
+        // Rather water above than black ground below.
+        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) 6f else 0f)
+        if (ending < 0f && ch.y > 0f) wantY = minOf(wantY, maxOf(world.level.ground.at(camX), ch.y + 0.4f) + 1.9f - viewH / 2)
+        camY += (wantY - camY) * k
 
         val speed = hypot(ch.vx, ch.vy)
         val target = when {
@@ -277,7 +289,9 @@ class Painter {
         for (b in world.bubbles) bubble(c, b, 1f)
         child(c, world)
         terrain(c, world)
+        streaks(c, world)
         surface(c, world, true)
+        murk(c, world)
         motes(c)
         if (world.child.y > 1f && world.ended < 1f) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(16f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
         c.restore()
@@ -438,6 +452,7 @@ class Painter {
                     c.drawLine(p.x - 2.7f, p.y + 5f, p.x - 1.9f, p.y - 4f, line); c.drawLine(p.x + 2.6f, p.y + 5f, p.x + 1.9f, p.y - 4f, line)
                 }
                 PropKind.TREES -> {}
+                PropKind.WALLS -> terraces(c, world, p.x, p.x1)
             }
         }
         for (z in lv.slow) if (z.kind == Tangle.NET && z.x1 > left && z.x0 < right) net(c, z.x0, z.x1, lv.ground.at((z.x0 + z.x1) / 2))
@@ -464,6 +479,7 @@ class Painter {
             c.restore()
             if (v.refill == Refill.SPIDER) spider(c, world, v.x, y, v.fill)
         }
+        (world.act as? OrchardAct)?.let { orchard(c, world, it) }
         for ((i, p) in lv.lost.withIndex()) if (!world.lostTaken[i]) {
             val y = p[1] + sin(t * 1.3f) * 0.08f
             halo(c, p[0], y, 1.1f + sin(t * 2f) * 0.15f, 0.8f)
@@ -644,6 +660,160 @@ class Painter {
             val r = it.radius()
             rect.set(it.x - r * 0.76f, it.y - r * 0.76f, it.x + r * 0.76f, it.y + r * 0.76f)
             line.color = grey(255, 0.7f); line.strokeWidth = 0.02f + r * 0.08f; c.drawArc(rect, 195f, 62f, false, line)
+        }
+    }
+
+    // ---- moving and cloudy water ----
+
+    private fun hash(i: Int, k: Int): Float { val v = sin(i * 12.9898f + k * 78.233f) * 43758.547f; return v - Math.floor(v.toDouble()).toFloat() }
+
+    private fun streaks(c: Canvas, world: World) {
+        for ((q, k) in world.level.currents.withIndex()) {
+            if (!world.act.currentOn(k.id) || k.x1 < left || k.x0 > right) continue
+            val wide = k.x1 - k.x0; val tall = k.y1 - k.y0
+            val n = (wide * tall * 0.3f).toInt()
+            for (i in 0 until n) {
+                var fx = hash(i, q) + t * k.vx / wide; fx -= Math.floor(fx.toDouble()).toFloat()
+                var fy = hash(i, q + 50) + t * k.vy / tall; fy -= Math.floor(fy.toDouble()).toFloat()
+                val x = k.x0 + fx * wide; val y = k.y0 + fy * tall
+                if (x < left - 1f || x > right + 1f || y < 0.15f) continue
+                val s = k.strength(x, y) * minOf(1f, hypot(k.vx, k.vy) * 0.6f)
+                line.color = grey(235, 0.3f * s * (0.4f + 0.6f * hash(i, q + 99))); line.strokeWidth = 0.022f
+                c.drawLine(x, y, x - k.vx * 0.3f, y - k.vy * 0.3f + sin(t + i) * 0.04f, line)
+            }
+        }
+    }
+
+    private val fog = Paint()
+    private val fogShader = RadialGradient(0f, 0f, 1f, intArrayOf(grey(56, 0f), grey(56, 0.45f), grey(56, 0.9f), grey(56, 1f)),
+        floatArrayOf(0.1f, 0.35f, 0.7f, 1f), Shader.TileMode.CLAMP)
+    private val fogMatrix = Matrix()
+
+    /** In cloudy water only what is near the mask, or lit by a bubble, can be seen. */
+    private fun murk(c: Canvas, world: World) {
+        val m = world.murk(world.child.x) * (1f - world.ended.coerceIn(0f, 1f))
+        if (m < 0.02f) return
+        val r = 7f - 1.8f * m + (world.child.hug?.radius() ?: 0f) * 2.5f
+        fogMatrix.setScale(r, r); fogMatrix.postTranslate(world.child.x, world.child.y)
+        fogShader.setLocalMatrix(fogMatrix); fog.shader = fogShader; fog.alpha = (255 * m).toInt()
+        c.drawRect(left, maxOf(top, 0f), right, bottom, fog)
+    }
+
+    // ---- the Orchard ----
+
+    private fun terraces(c: Canvas, world: World, x0: Float, x1: Float) {
+        var x = x0; var i = 0
+        while (x < x1) {
+            val s = Random(i * 5L + 1); val y = world.level.ground.at(x); val hgt = 1.3f + s.nextFloat() * 1.5f; val wd = 1.6f + s.nextFloat() * 1.4f
+            fill.color = grey(12, 0.72f)
+            var row = 0
+            while (row * 0.34f < hgt) { val o = s.nextFloat() * 0.2f; c.drawRoundRect(x + o, y - row * 0.34f - 0.32f, x + wd - o * 0.7f, y - row * 0.34f + 0.05f, 0.09f, 0.09f, fill); row++ }
+            x += 3.6f + s.nextFloat() * 2.5f; i++
+        }
+    }
+
+    private fun orchard(c: Canvas, world: World, a: OrchardAct) {
+        // Apples and the thin trees that hold them down.
+        for ((i, p) in a.apples.withIndex()) {
+            val hx = Orchard.apples[i][0]; val hy = Orchard.apples[i][1]
+            if (hx > left - 3f && hx < right + 3f) {
+                val g = world.level.ground.at(hx + 0.7f)
+                line.color = black; line.strokeWidth = 0.13f
+                path.rewind(); path.moveTo(hx + 0.7f, g + 0.1f); path.cubicTo(hx + 0.5f, g - 1f, hx - 0.5f, hy + 1.6f, hx, hy + 0.42f); c.drawPath(path, line)
+                line.strokeWidth = 0.045f
+                c.drawLine(hx, hy + 0.42f, hx, hy + 0.12f, line)
+                for (k in 0..3) c.drawLine(hx - 0.1f + k * 0.08f, hy + 0.9f + k * 0.4f, hx + (if (k % 2 == 0) 0.7f else -0.75f), hy + 0.25f + k * 0.42f, line)
+            }
+            if (p.x < left - 1f || p.x > right + 1f || (p.state == Apple.NET && a.door >= 1f)) continue
+            val lift = if (p.state == Apple.NET) netRise(a) else 0f
+            val ax = if (p.state == Apple.NET) 37.2f + i * 0.33f else p.x
+            val ay = (if (p.state == Apple.NET) 3.55f - (i % 2) * 0.12f else p.y) - lift
+            if (p.state != Apple.NET) halo(c, ax, ay, 0.75f, 0.4f)
+            fill.color = grey(205); c.drawCircle(ax, ay, 0.17f, fill)
+            fill.color = grey(250); c.drawCircle(ax - 0.05f, ay - 0.06f, 0.055f, fill)
+            line.color = black; line.strokeWidth = 0.03f; c.drawLine(ax, ay + 0.15f, ax + 0.03f, ay + 0.27f, line)
+        }
+        if (left < 45f && right > 30f) {
+            val up = netRise(a)
+            val nx0 = Orchard.NET_X0; val nx1 = Orchard.NET_X1; val mid = (nx0 + nx1) / 2
+            line.color = grey(10, 0.9f); line.strokeWidth = 0.035f
+            path.rewind()
+            fun ny(f: Float) = 4.5f - up - sin(f * PI.toFloat()) * 1.25f + sin(t * 0.8f + f * 5f) * 0.05f
+            for (k in 0..22) { val f = k / 22f; if (k == 0) path.moveTo(nx0, ny(0f)) else path.lineTo(nx0 + (nx1 - nx0) * f, ny(f)) }
+            for (k in 0..21) { val f = k / 22f; val x = nx0 + (nx1 - nx0) * f
+                path.moveTo(x, ny(f)); path.lineTo(x + 0.25f, ny(f) + 0.4f); path.moveTo(x + 0.39f, ny(f + 1 / 22f)); path.lineTo(x + 0.1f, ny(f + 1 / 22f) + 0.4f) }
+            c.drawPath(path, line)
+            val e = a.door * a.door * (3 - 2 * a.door)
+            val dx = 39.5f; val dy = 9f - e * 3.6f
+            line.strokeWidth = 0.05f
+            c.drawLine(nx0, ny(0f), dx, dy - 0.25f, line); c.drawLine(nx1, ny(1f), dx, dy - 0.25f, line); c.drawLine(mid, ny(0.5f), dx, dy - 0.25f, line)
+            c.save(); c.rotate(-78f * e + (if (e in 0.01f..0.99f || e == 1f) sin(t) * 3f else 0f), dx, dy)
+            fill.color = black
+            for (k in 0..5) c.drawRect(dx - 1.9f + k * 0.63f, dy - 0.1f, dx - 1.31f + k * 0.63f, dy + 0.17f, fill)
+            c.drawRect(dx - 1.75f, dy - 0.17f, dx + 1.75f, dy - 0.05f, fill)
+            line.strokeWidth = 0.06f; c.drawCircle(dx, dy - 0.25f, 0.15f, line)
+            c.restore()
+        }
+        wall(c, world, a)
+        if (a.cat.mood != Catfish.Mood.GONE && a.cat.x > left - 6f && a.cat.x < right + 14f) catfish(c, a.cat)
+    }
+
+    private fun netRise(a: OrchardAct) = a.door * a.door * (3 - 2 * a.door) * 3f + a.netted * 0.07f
+
+    private fun wall(c: Canvas, world: World, a: OrchardAct) {
+        val x = Orchard.WALL_X
+        if (x > right + 4f || x < left - 12f) return
+        val since = a.sinceBreak
+        for (row in 0 until 17) for (k in 0..2) {
+            val s = hash(row * 3 + k, 7)
+            val sx = x + 0.22f + k * 0.46f + (row % 2) * 0.12f; val sy = 11.3f - row * 0.38f
+            fill.color = black
+            if (!a.wallBroken) c.drawOval(sx - 0.31f, sy - 0.22f, sx + 0.31f, sy + 0.23f, fill)
+            else {
+                val fly = minOf(since, 6f)
+                val px = sx + (2f + s * 9f) * (1 - exp(-fly * 1.6f)); val floor = world.level.ground.at(px) - 0.1f
+                val py = minOf(floor, sy + fly * fly * (0.5f + s))
+                c.drawOval(px - 0.3f, py - 0.21f, px + 0.3f, py + 0.22f, fill)
+            }
+        }
+    }
+
+    private val girth = floatArrayOf(0.5f, 0.86f, 1.08f, 1.12f, 1.05f, 0.95f, 0.83f, 0.7f, 0.57f, 0.45f, 0.34f, 0.24f, 0.16f)
+
+    private fun catfish(c: Canvas, f: Catfish) {
+        val v = hypot(f.vx, f.vy) * (if (f.mood == Catfish.Mood.REST || f.mood == Catfish.Mood.ALERT) 0f else 1f)
+        val amp = 0.05f + minOf(0.1f, v * 0.012f); val rate = 1.1f + v * 0.9f
+        val breath = 1f + sin(t * 1.2f) * 0.025f
+        fun sx(i: Int) = f.x + f.face * 0.8f - f.face * i * 0.78f
+        fun sy(i: Int) = f.y + sin(t * rate - i * 0.55f) * amp * i + 0.1f
+        halo(c, f.x - f.face * 2.5f, f.y - 0.5f, 7f, 0.34f)
+        fill.color = black
+        path.rewind(); path.moveTo(sx(0) + f.face * 0.25f, sy(0) + 0.1f)
+        for (i in girth.indices) path.lineTo(sx(i), sy(i) - girth[i] * breath * 0.92f)
+        val l = girth.size - 1
+        val tail = sin(t * rate - l * 0.55f - 0.8f) * amp * l * 1.4f
+        path.lineTo(sx(l) - f.face * 1.3f, f.y - 0.75f + tail); path.quadTo(sx(l) - f.face * 1.0f, f.y + tail, sx(l) - f.face * 1.35f, f.y + 0.85f + tail)
+        for (i in girth.indices.reversed()) path.lineTo(sx(i), sy(i) + girth[i] * breath * 0.8f)
+        path.close(); c.drawPath(path, fill)
+        // Fins
+        path.rewind(); path.moveTo(sx(3), sy(3) - 0.9f); path.lineTo(sx(4), sy(4) - 1.6f); path.lineTo(sx(5), sy(5) - 0.8f); path.close()
+        path.moveTo(sx(2), sy(2) + 0.6f); path.quadTo(sx(3), sy(3) + 1.7f + sin(t) * 0.1f, sx(4), sy(4) + 1.35f); path.lineTo(sx(4), sy(4) + 0.6f); path.close()
+        c.drawPath(path, fill)
+        // Mouth and one blind eye
+        val gape = if (f.mood == Catfish.Mood.CHARGE) 0.34f else 0.03f + 0.05f * f.alarm
+        fill.color = grey(150, 0.35f + 0.4f * f.alarm)
+        path.rewind(); path.moveTo(sx(0) + f.face * 0.24f, sy(0) + 0.1f - gape); path.lineTo(sx(1) + f.face * 0.1f, sy(1) + 0.2f); path.lineTo(sx(0) + f.face * 0.14f, sy(0) + 0.14f + gape); path.close(); c.drawPath(path, fill)
+        fill.color = grey(225, 0.35f + 0.5f * f.alarm); c.drawCircle(sx(1), sy(1) - 0.38f, 0.065f, fill)
+        // Whiskers rise when it hears something.
+        line.color = black
+        for (k in 0..3) {
+            val up = (if (k < 2) -1f else 0.65f) * (0.45f + f.alarm * 0.8f)
+            val len = if (k < 2) 3f else 1.7f
+            val q = sin(t * (1f + f.alarm * 9f) + k) * (0.18f + 0.1f * f.alarm)
+            line.strokeWidth = 0.07f
+            path.rewind(); path.moveTo(sx(0), sy(0) + (if (k < 2) -0.15f else 0.3f))
+            path.quadTo(sx(0) + f.face * len * 0.5f, sy(0) + up * 1.2f + q, sx(0) + f.face * (len + k * 0.25f), sy(0) + up * 0.7f + 0.35f - q * 1.6f)
+            c.drawPath(path, line)
         }
     }
 

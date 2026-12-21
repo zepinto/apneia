@@ -80,6 +80,32 @@
     "heart": {
       "prompt": "One single human heartbeat heard from inside the body: lub-dub, deep, soft and low. Only one beat.",
       "seconds": 0.9
+    },
+    "snap": {
+      "prompt": "A thin wet twig snapping underwater: one small muffled crack.",
+      "seconds": 0.5,
+      "gain": -3
+    },
+    "creak": {
+      "prompt": "A heavy old wooden cellar door being pulled open underwater: long deep creak of swollen wood and rusty hinges, muffled.",
+      "seconds": 4
+    },
+    "growl": {
+      "prompt": "A gigantic old catfish waking on a lake bed underwater: one short deep croaking rumble, ominous, muffled, very low.",
+      "seconds": 1.6
+    },
+    "rush": {
+      "prompt": "A gigantic fish lunging past underwater: a huge fast whoosh of water, deep and powerful.",
+      "seconds": 1.6
+    },
+    "crush": {
+      "prompt": "A stone wall smashed apart underwater: a deep muffled impact, tumbling rocks, then settling rubble.",
+      "seconds": 3.5
+    },
+    "flow": {
+      "prompt": "Strong steady underwater current rushing past the ears, dark flowing water, muffled, constant level, seamless, no bubbles.",
+      "seconds": 22,
+      "loop": true
     }
   },
   "music": {

@@ -10,8 +10,8 @@ class RiddleTest {
             "minLungs=$minLungs hugLeft=$hugLeft t=$seconds"
     }
 
-    private fun play(cp: Int, steps: List<Step>): Run {
-        val w = World().apply { respawn(cp) }
+    private fun play(cp: Int, steps: List<Step>, level: Level = Shore.level()): Run {
+        val w = World(level).apply { respawn(cp, true) }
         val bot = Bot(steps)
         var min = 99f; var t = 0f; var hug = 0f
         while (!bot.done && !bot.stuck && w.dead < 0f && w.ended < 0f && t < 400f) {
@@ -23,7 +23,7 @@ class RiddleTest {
     }
 
     @Test fun wholeChapterCanBeFinished() {
-        val r = play(0, Bot.chapter)
+        val r = play(0, Bot.shore.flatten())
         assertTrue(r.toString(), r.w.ended >= 0f)
         assertEquals(4, r.w.checkpoint)
     }
@@ -87,4 +87,39 @@ class RiddleTest {
         repeat(120 * 9) { w.step(Input()) }
         assertEquals(1f, w.vessels[0].fill, 0f)
     }
+
+    // ---- the Orchard ----
+
+    private fun orchard(cp: Int, vararg s: Step) = play(cp, s.toList(), Orchard.level())
+    private fun act(r: Run) = r.w.act as OrchardAct
+
+    @Test fun orchardCanBeFinished() {
+        val r = play(0, Bot.orchard.flatten(), Orchard.level())
+        assertTrue(r.toString(), r.w.ended >= 0f)
+        assertEquals(4, r.w.checkpoint)
+    }
+
+    @Test fun eachPartOfTheOrchardLeavesBreath() {
+        for (cp in 1..4) { val r = play(cp, Bot.orchard[cp], Orchard.level()); assertTrue("part $cp $r", (r.bot.done || r.w.ended >= 0f) && r.minLungs > 2f) }
+    }
+
+    @Test fun threeApplesDoNotLiftTheDoor() {
+        val r = orchard(1, Go(35.2f, 6.6f), Hold(true), Hold(false), Go(36.9f, 6f), Hold(true), Hold(false), Go(34f, 5.7f), Hold(true), Hold(false), Wait(4f))
+        assertEquals(3, act(r).netted); assertFalse(act(r).doorOpen)
+    }
+
+    @Test fun breathingPastTheCatfishIsFatal() =
+        assertTrue(orchard(2, Go(73.5f, 7f), Go(76.3f, 10f), Hold(true), Go(108f, 6.2f), Wait(3f)).let { it.died && it.minLungs > 1f })
+
+    @Test fun catfishIsTooFarForOneBreath() =
+        assertTrue(orchard(2, Go(73.5f, 6.5f), Go(108f, 6.2f), Go(110.9f, 5.6f), Go(110.9f, 4f)).died)
+
+    @Test fun stayingWhereTheBubbleWasIsFatal() = assertTrue(orchard(3, Go(110.9f, 6f), Go(115.5f, 9.4f), Tap, Wait(6f)).let { it.died && it.minLungs > 1f })
+
+    @Test fun theSurfaceCurrentCannotBeSwumAgainst() {
+        val r = orchard(4, Go(160f, 0.3f, 15f))
+        assertTrue(r.toString(), r.bot.stuck && r.w.child.x < 149f)
+    }
+
+    @Test fun theLeeIsTooLongForOneBreath() = assertTrue(orchard(4, Go(146f, 7.2f), Go(181f, 8.8f)).died)
 }

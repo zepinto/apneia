@@ -12,17 +12,21 @@ import android.view.MotionEvent
 import android.view.View
 import com.zepinto.apneia.sim.Bot
 import com.zepinto.apneia.sim.Input
-import com.zepinto.apneia.sim.Shore
 import com.zepinto.apneia.sim.Sound
 import com.zepinto.apneia.sim.World
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Thumbs in, picture out. Runs the simulation at a fixed step, whatever the screen's refresh rate. */
 class GameView(context: Context, private val audio: Audio) : View(context) {
     private val prefs = context.getSharedPreferences("apneia", Context.MODE_PRIVATE)
-    private var reached = prefs.getInt("reached", 0)
-    private val world = World(Shore.level())
+    /** The furthest place reached, and the chapter being played. */
+    private var topChapter = prefs.getInt("chapter", 0).coerceIn(0, chapters.size - 1)
+    private var topPlace = prefs.getInt("reached", 0)
+    private var chapter = topChapter
+    private val places = chapters.map { it.bot.size }
+    private var world = World(chapters[chapter].level())
     private val painter = Painter()
     private val input = Input()
     private val dp = resources.displayMetrics.density
@@ -35,6 +39,7 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
     private var idle = 0f
     private var blackIn = 1f
     private var beat = 0f
+    private val flow = FloatArray(2)
     private var bot: Bot? = null
     private val vibrator = context.getSystemService(Vibrator::class.java)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -46,17 +51,23 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
     private var handId = -1; private var hx = 0f; private var hy = 0f; private var handTime = 0L
     private var handUsed = false
 
-    init { world.respawn(reached.coerceIn(0, world.level.checkpoints.size - 1)); painter.reset(world) }
+    init { topPlace = topPlace.coerceIn(0, places[chapter] - 1); world.respawn(topPlace, true); painter.reset(world) }
 
-    fun debugStart(cp: Int, demo: Boolean) {
-        begin(cp)
-        if (demo) bot = Bot(when (cp) {
-            0 -> Bot.chapter; 1 -> Bot.toBoat + Bot.fromBoat + Bot.tunnel + Bot.gate; 2 -> Bot.fromBoat + Bot.tunnel + Bot.gate
-            3 -> Bot.tunnel + Bot.gate; else -> Bot.gate })
+    fun debugStart(ch: Int, cp: Int, demo: Boolean) {
+        begin(ch, cp)
+        if (demo) bot = Bot(chapters[ch].bot.drop(cp).flatten())
     }
 
-    private fun begin(cp: Int) {
-        world.respawn(cp); painter.reset(world); title = false; blackIn = 1f; idle = 0f; paused = false
+    private fun load(ch: Int, cp: Int) { chapter = ch; world = World(chapters[ch].level()); world.respawn(cp, true); painter.reset(world) }
+
+    private fun save(ch: Int, place: Int) {
+        if (ch < topChapter || (ch == topChapter && place <= topPlace)) return
+        topChapter = ch; topPlace = place
+        prefs.edit().putInt("chapter", ch).putInt("reached", place).apply()
+    }
+
+    private fun begin(ch: Int, cp: Int) {
+        load(ch, cp); title = false; blackIn = 1f; idle = 0f; paused = false
     }
 
     fun onBack(): Boolean {
@@ -66,7 +77,7 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
         return true
     }
 
-    private fun toTitle() { title = true; titleFade = 1f; blackIn = 1f; world.respawn(minOf(reached, world.level.checkpoints.size - 1)); painter.reset(world) }
+    private fun toTitle() { title = true; titleFade = 1f; blackIn = 1f; load(topChapter, topPlace) }
 
     fun pause() { if (!title) paused = true; release() }
     fun resume() { last = 0L; invalidate() }
@@ -95,7 +106,10 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
         val endFade = ((world.ended - 9f) / 3f).coerceIn(0f, 1f)
         painter.draw(canvas, world, width, height, maxOf(blackIn, endFade), if (paused) 0.6f else 0f)
         overlay(canvas)
-        if (world.ended > 13.5f) { reached = 0; prefs.edit().putInt("reached", 0).apply(); toTitle() }
+        if (world.ended > 13f) {
+            if (chapter + 1 < chapters.size) { save(chapter + 1, 0); begin(chapter + 1, 0) } else toTitle()
+            bot = null
+        }
         postInvalidateOnAnimation()
     }
 
@@ -107,14 +121,18 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                 Sound.HUG, Sound.STONE -> buzz(18, 90)
                 Sound.POP, Sound.LOST -> painter.puff(ch.x + ch.facing * 0.4f, ch.y - 0.2f, 6)
                 Sound.DEATH -> buzz(260, 120)
+                Sound.CRUSH -> { buzz(500, 255); painter.shake = 1f }
+                Sound.GROWL -> buzz(200, 140)
                 else -> {}
             }
         }
         world.sounds.clear()
         audio.under = if (ch.y > world.levelAt(ch.x, ch.y) + 0.25f) 1f else 0f
         audio.bell = 0.12f + 0.25f * (ch.x / world.level.endX).coerceIn(0f, 1f)
+        world.flow(ch.x, ch.y, flow)
+        audio.flow = (hypot(flow[0], flow[1]) / 2.5f).coerceIn(0f, 1f)
         audio.update(dt)
-        if (world.checkpoint > reached) { reached = world.checkpoint; prefs.edit().putInt("reached", reached).apply() }
+        if (!title && bot == null) save(chapter, world.checkpoint)
         val low = 1f - ch.lungs / (World.LUNGS * 0.5f)
         if (low > 0f && world.dead < 0f && world.ended < 0f) {
             beat -= dt
@@ -127,29 +145,34 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
         if (vibrator?.hasVibrator() == true) vibrator.vibrate(VibrationEffect.createOneShot(ms, if (vibrator.hasAmplitudeControl()) amp.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
-    private fun dotX(i: Int) = width / 2f + (i - (world.level.checkpoints.size - 1) / 2f) * 44 * dp
+    /** The title's circles: every place in every chapter, a wider gap between chapters. */
+    private class Dot(val chapter: Int, val place: Int, val at: Float)
+    private val dots = ArrayList<Dot>().apply { var x = 0f; for (c in places.indices) { for (p in 0 until places[c]) { add(Dot(c, p, x)); x += 1f }; x += 0.8f } }
+    private fun dotX(d: Dot) = width / 2f + (d.at - dots.last().at / 2f) * minOf(44 * dp, width * 0.86f / maxOf(1f, dots.last().at))
+    private fun open(d: Dot) = d.chapter < topChapter || (d.chapter == topChapter && d.place <= topPlace)
 
     private fun overlay(c: Canvas) {
         if (titleFade > 0f) {
             val a = titleFade * (1 - blackIn)
             text.textSize = height * 0.17f; text.letterSpacing = 0.42f; text.alpha = (235 * a).toInt()
             c.drawText("APNEIA", width / 2f + text.textSize * 0.2f, height * 0.4f, text)
-            if (reached > 0) for (i in world.level.checkpoints.indices) {
+            if (topChapter + topPlace > 0) for (d in dots) {
+                val latest = d.chapter == topChapter && d.place == topPlace
                 ring.strokeWidth = 1.5f * dp; ring.style = Paint.Style.STROKE
-                ring.alpha = ((if (i <= reached) 230 else 60) * a).toInt()
-                val r = (if (i == reached) 9f + sin(clock * 3f) * 1.5f else 6f) * dp
-                c.drawCircle(dotX(i), height * 0.8f, r, ring)
+                ring.alpha = ((if (open(d)) 230 else 60) * a).toInt()
+                val r = (if (latest) 9f + sin(clock * 3f) * 1.5f else 6f) * dp
+                c.drawCircle(dotX(d), height * 0.8f, r, ring)
             }
         }
         if (title || paused) {
             // A ring that breathes: touch to go on.
             ring.strokeWidth = 1.5f * dp; ring.alpha = (120 + 80 * sin(clock * 2f)).toInt().coerceIn(0, 255)
-            if (paused || reached == 0) c.drawCircle(width / 2f, height * (if (paused) 0.5f else 0.72f), (20 + 5 * sin(clock * 2f)) * dp, ring)
+            if (paused || topChapter + topPlace == 0) c.drawCircle(width / 2f, height * (if (paused) 0.5f else 0.72f), (20 + 5 * sin(clock * 2f)) * dp, ring)
             return
         }
         if (bot != null || world.dead >= 0f || world.ended >= 0f) return
         ring.strokeWidth = 2f * dp
-        if (idle > 3.5f && world.checkpoint == 0) {
+        if (idle > 3.5f && chapter == 0 && world.checkpoint == 0) {
             // A thumb sliding to the right.
             val p = (clock * 0.6f) % 1f
             ring.alpha = (170 * sin(p * Math.PI.toFloat())).toInt().coerceIn(0, 255)
@@ -171,8 +194,8 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                 if (title) {
                     if (blackIn > 0.4f) return true
                     val y = e.getY(i)
-                    val dot = world.level.checkpoints.indices.firstOrNull { it <= reached && hypot(e.getX(i) - dotX(it), y - height * 0.8f) < 22 * dp }
-                    if (dot != null) begin(dot) else { title = false; idle = 0f }
+                    val dot = dots.filter { open(it) }.minByOrNull { abs(e.getX(i) - dotX(it)) }?.takeIf { topChapter + topPlace > 0 && hypot(e.getX(i) - dotX(it), y - height * 0.8f) < 24 * dp }
+                    if (dot != null) begin(dot.chapter, dot.place) else { title = false; idle = 0f }
                     return true
                 }
                 if (e.getX(i) < width / 2f) { if (swimId < 0) { swimId = e.getPointerId(i); sx = e.getX(i); sy = e.getY(i) } }
@@ -193,7 +216,7 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                     input.mx = dx / r; input.my = dy / r
                 } else if (e.getPointerId(k) == handId) {
                     val dx = (x - hx) / (60 * dp); val dy = (y - hy) / (60 * dp)
-                    if (world.child.stone && dy > 0.75f && dy > kotlin.math.abs(dx) * 1.5f && e.eventTime - handTime < 260) {
+                    if (world.child.stone && dy > 0.75f && dy > abs(dx) * 1.5f && e.eventTime - handTime < 260) {
                         input.drop = true; handUsed = true
                     }
                     val d = maxOf(1f, hypot(dx, dy))

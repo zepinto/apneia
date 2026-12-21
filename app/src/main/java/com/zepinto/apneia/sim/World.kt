@@ -9,7 +9,7 @@ import kotlin.math.hypot
 class Input(var mx: Float = 0f, var my: Float = 0f, var hold: Boolean = false, var aimX: Float = 0f,
     var aimY: Float = 0f, var tap: Boolean = false, var drop: Boolean = false)
 
-enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END }
+enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH }
 
 /** air is counted in seconds of breath at the surface; depth squeezes it into volume(). */
 class Bubble(var x: Float, var y: Float, var air: Float) {
@@ -66,21 +66,41 @@ class World(val level: Level = Shore.level()) {
     /** Standing still on the ground. */
     private var steady = false
 
+    val act = level.act(this)
+    private var fresh = true
+    private val u = FloatArray(2)
+
     init { respawn(0) }
 
-    fun respawn(cp: Int = checkpoint) {
+    /** Starts again at a checkpoint. What was solved stays solved, unless fresh is asked for. */
+    fun respawn(cp: Int = checkpoint, first: Boolean = false) {
         checkpoint = cp
         val p = level.checkpoints[cp]
         child.apply { x = p.x; y = p.y; vx = 0f; vy = 0f; lungs = LUNGS; stone = false; hug = null; facing = 1f }
         bubbles.clear(); stones.clear()
         vessels.forEach { it.fill = 1f }
         dead = -1f; ended = -1f; gasped = true
+        act.start(cp, first || fresh); fresh = false
     }
 
     fun levelAt(x: Float, y: Float): Float {
         for (p in level.pockets) if (x > p.x0 && x < p.x1 && y > p.top && y < p.level + 0.6f) return p.level
         return 0f
     }
+
+    /** The water's own velocity at a point. */
+    fun flow(x: Float, y: Float, out: FloatArray) {
+        out[0] = 0f; out[1] = 0f
+        for (k in level.currents) if (act.currentOn(k.id)) { val s = k.strength(x, y); out[0] += k.vx * s; out[1] += k.vy * s }
+    }
+
+    fun murk(x: Float): Float {
+        var m = act.murk(x)
+        for (k in level.murk) m = maxOf(m, k.density * (minOf(x - k.x0, k.x1 - x) / 5f).coerceIn(0f, 1f))
+        return m
+    }
+
+    fun kill() { if (dead < 0f && ended < 0f) { letGo(); act.letGo(); dead = 0f; sounds += Sound.DEATH } }
 
     fun step(input: Input) {
         time += DT
@@ -89,6 +109,7 @@ class World(val level: Level = Shore.level()) {
             child.vx *= 0.99f; child.vy = child.vy * 0.98f - 0.004f
             moveChild()
             stepThings()
+            act.step()
             if (dead > 2.4f) respawn()
             return
         }
@@ -103,8 +124,9 @@ class World(val level: Level = Shore.level()) {
         moveChild()
         breathe()
         stepThings()
+        act.step()
 
-        if (ended < 0f && child.x > level.endX) { ended = 0f; sounds += Sound.END }
+        if (ended < 0f && child.x > level.endX) { letGo(); act.letGo(); ended = 0f; sounds += Sound.END }
         for (i in level.lost.indices) if (!lostTaken[i] && hypot(child.x - level.lost[i][0], child.y - level.lost[i][1]) < 0.7f) {
             lostTaken[i] = true; sounds += Sound.LOST
         }
@@ -113,11 +135,13 @@ class World(val level: Level = Shore.level()) {
     private fun hands(input: Input) {
         val ch = child
         if (!input.hold && ch.hug != null) letGo()
-        if (input.hold && ch.hug == null) grab()
-        if (input.tap && ch.hug == null && !ch.onLand && ch.lungs > 3f) {
+        if (!input.hold && act.holding) act.letGo()
+        if (input.hold && ch.hug == null && !act.holding) grab()
+        if (input.tap && ch.hug == null && !act.holding && !ch.onLand && ch.lungs > 3f) {
             ch.lungs -= 2f
             bubbles += Bubble(ch.x + ch.facing * 0.45f, ch.y - 0.25f, 1.4f * pressure(ch.y))
             sounds += Sound.EXHALE
+            act.hear(ch.x, ch.y)
         }
         if (input.drop && ch.stone) {
             ch.stone = false
@@ -135,14 +159,14 @@ class World(val level: Level = Shore.level()) {
         child.hug = null
     }
 
-    /** What the hold can reach now: 1 bubble, 2 vessel, 3 stone, 0 nothing. */
+    /** What the hold can reach now: 1 bubble, 2 vessel, 3 stone, 4 something of the chapter, 0 nothing. */
     fun reachable(): Int {
         val ch = child
         if (bubbles.any { near(it) }) return 1
         if (vessels.any { it.fill >= 1f && hypot(it.x - ch.x, it.y - 0.4f - ch.y) < REACH + 0.3f }) return 2
         if (!ch.stone && (level.piles.any { hypot(it - ch.x, level.ground.at(it) - 0.3f - ch.y) < REACH + 0.4f } ||
                 stones.any { hypot(it.x - ch.x, it.y - ch.y) < REACH })) return 3
-        return 0
+        return if (act.reach()) 4 else 0
     }
 
     private fun near(b: Bubble) = b.volume() > 0.5f && hypot(b.x - child.x, b.y - child.y) - b.radius() < REACH * 0.75f
@@ -167,6 +191,7 @@ class World(val level: Level = Shore.level()) {
                 ch.stone = true
                 sounds += Sound.STONE
             }
+            4 -> act.grab()
         }
     }
 
@@ -194,9 +219,11 @@ class World(val level: Level = Shore.level()) {
         var ay = my * thrust
         if (hug != null) ay -= lift(hug.volume()) * clog
         if (ch.stone) ay += STONE_WEIGHT * clog
+        ay -= act.lift
+        flow(ch.x, ch.y, u)
         if (s < 0.15f) ay += 12f * minOf(1.5f, (0.15f - s) / 0.15f)
-        ch.vx += (ax - ch.vx * DRAG) * DT
-        ch.vy += (ay - ch.vy * DRAG) * DT
+        ch.vx += (ax - (ch.vx - u[0]) * DRAG) * DT
+        ch.vy += (ay - (ch.vy - u[1]) * DRAG) * DT
         strokeT += hypot(mx, my) * DT
         if (strokeT > 0.95f) { strokeT = 0f; if (s > 0.2f) sounds += Sound.STROKE }
     }
@@ -204,7 +231,7 @@ class World(val level: Level = Shore.level()) {
     private fun moveChild() {
         val ch = child
         val before = ch.y - levelAt(ch.x, ch.y)
-        level.resolve(ch.x + ch.vx * DT, ch.y + ch.vy * DT, if (ch.hug != null) 0.5f else 0.38f, c)
+        level.resolve(ch.x + ch.vx * DT, ch.y + ch.vy * DT, if (ch.hug != null) 0.5f else 0.38f, c, act.solids)
         ch.x = maxOf(c[0], -6f); ch.y = c[1]
         val into = ch.vx * c[2] + ch.vy * c[3]
         if (into < 0f) { ch.vx -= into * c[2]; ch.vy -= into * c[3] }
@@ -243,7 +270,7 @@ class World(val level: Level = Shore.level()) {
         for (v in vessels) if (v.fill < 1f) v.fill = minOf(1f, v.fill + DT / 8f)
         for (s in stones) {
             s.vy = minOf(3f, s.vy + 8f * DT)
-            level.resolve(s.x, s.y + s.vy * DT, 0.2f, o)
+            level.resolve(s.x, s.y + s.vy * DT, 0.2f, o, act.solids)
             if (o[3] != 0f) s.vy = 0f
             s.x = o[0]; s.y = o[1]
         }
@@ -253,9 +280,10 @@ class World(val level: Level = Shore.level()) {
             b.age += DT
             val r = b.radius()
             val rise = 0.9f + 1.4f * r
-            b.vy += (-rise - b.vy) * 5f * DT
-            b.vx -= b.vx * 2.5f * DT
-            level.resolve(b.x + b.vx * DT, b.y + b.vy * DT, r, o)
+            flow(b.x, b.y, u)
+            b.vy += (u[1] - rise - b.vy) * 5f * DT
+            b.vx += (u[0] - b.vx) * 2.5f * DT
+            level.resolve(b.x + b.vx * DT, b.y + b.vy * DT, r, o, act.solids)
             val into = b.vx * o[2] + b.vy * o[3]
             if (into < 0f) { b.vx -= into * o[2]; b.vy -= into * o[3] }
             b.x = o[0]; b.y = o[1]
@@ -263,7 +291,7 @@ class World(val level: Level = Shore.level()) {
                 val q = bubbles[j]
                 if (hypot(q.x - b.x, q.y - b.y) < (r + q.radius()) * 0.8f) { b.air += q.air; bubbles.removeAt(j) }
             }
-            if (b.y - r * 0.5f < levelAt(b.x, b.y)) { bubbles.removeAt(i); sounds += Sound.POP } else i++
+            if (b.y - r * 0.5f < levelAt(b.x, b.y)) { bubbles.removeAt(i); sounds += Sound.POP; act.hear(b.x, b.y) } else i++
         }
     }
 }

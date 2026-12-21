@@ -1,0 +1,21 @@
+package com.zepinto.apneia.sim
+
+/** The moving parts of one chapter: doors, creatures, machines. The plain one does nothing. */
+open class Act(protected val w: World) {
+    /** Solids that can appear and go. */
+    val solids = ArrayList<Solid>()
+    /** Called at the start and after each death. first: nothing is solved yet except what lies before the checkpoint. */
+    open fun start(checkpoint: Int, first: Boolean) {}
+    open fun step() {}
+    /** Is there something here for the hand? */
+    open fun reach() = false
+    open fun grab() {}
+    open fun letGo() {}
+    open val holding get() = false
+    /** Extra upward pull on the Child. */
+    open val lift get() = 0f
+    open fun currentOn(id: Int) = true
+    open fun murk(x: Float) = 0f
+    /** A bubble was breathed out or burst here. */
+    open fun hear(x: Float, y: Float) {}
+}

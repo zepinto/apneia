@@ -18,7 +18,7 @@ class MainActivity : Activity() {
         setContentView(view)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { if (!view.onBack()) finish() }
         // Debug builds can start anywhere: adb shell am start -n .../.MainActivity --ei cp 3 --ez demo true
-        if (BuildConfig.DEBUG && intent.hasExtra("cp")) view.debugStart(intent.getIntExtra("cp", 0), intent.getBooleanExtra("demo", false))
+        if (BuildConfig.DEBUG && intent.hasExtra("cp")) view.debugStart(intent.getIntExtra("ch", 0), intent.getIntExtra("cp", 0), intent.getBooleanExtra("demo", false))
     }
 
     @Suppress("DEPRECATION")
