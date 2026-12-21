@@ -35,9 +35,9 @@
       "gain": -3
     },
     "gasp": {
-      "prompt": "A child surfacing and taking one deep relieved gasp of air through the mouth after holding their breath, then one soft exhale. Realistic, close, no voice, no words.",
+      "prompt": "A child calmly breathing in through the mouth once, soft and quiet, like waking from a peaceful sleep, then a gentle slow breath out. Relaxed, close, no voice, no gasp, no panting.",
       "seconds": 2.2,
-      "gain": -2
+      "gain": -13
     },
     "stroke": {
       "prompt": "One slow swimming stroke heard underwater: a soft muffled whoosh of water. No bubbles.",
@@ -106,6 +106,30 @@
       "prompt": "Strong steady underwater current rushing past the ears, dark flowing water, muffled, constant level, seamless, no bubbles.",
       "seconds": 22,
       "loop": true
+    },
+    "pipe": {
+      "prompt": "One single sustained note from an old reed harmonium, middle C, heard underwater: breathy, wavering, muffled, then fading. One note only.",
+      "seconds": 2.2
+    },
+    "chime": {
+      "prompt": "One single soft distant church bell note, middle C, heard far away underwater, gentle, fading. One strike only.",
+      "seconds": 2.5,
+      "gain": -7
+    },
+    "wrong": {
+      "prompt": "An old harmonium losing its air: a short sour low wheeze sinking in pitch, muffled underwater.",
+      "seconds": 1.4,
+      "gain": -4
+    },
+    "hiss": {
+      "prompt": "Many small eels darting back into holes underwater: a quick slithering rush, soft and wet.",
+      "seconds": 1,
+      "gain": -3
+    },
+    "whisper": {
+      "prompt": "A ghostly breath of a girl underwater, no words: a soft airy sigh that dissolves into reverb. Eerie but tender.",
+      "seconds": 3.5,
+      "gain": -4
     }
   },
   "music": {

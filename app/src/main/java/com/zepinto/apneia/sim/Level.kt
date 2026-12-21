@@ -74,7 +74,9 @@ class Current(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val vx
 class Murk(val x0: Float, val x1: Float, val density: Float)
 
 class VesselSpec(val x: Float, val y: Float, val volume: Float, val refill: Refill)
-enum class PropKind { JETTY, BOAT, GATE, SHOES, TREES, WALLS }
+enum class PropKind { JETTY, BOAT, GATE, SHOES, TREES, WALLS, ROOM, CHAIR }
+/** What opens up in the distance when the chapter ends. */
+enum class Vista { VILLAGE, DAM, ICE, BELL }
 /** Something to draw; x, y, x1, y1 mean what the kind needs. */
 class Prop(val kind: PropKind, val x: Float, val y: Float, val x1: Float = x, val y1: Float = y)
 
@@ -98,8 +100,27 @@ class Level(
     val murk: List<Murk> = emptyList(),
     /** What moves and thinks in this chapter. */
     val act: (World) -> Act = { Act(it) },
+    val vista: Vista = Vista.VILLAGE,
+    /** Built things: solid, and drawn as plain silhouettes. */
+    val masonry: List<Solid> = emptyList(),
 ) {
-    val solids: List<Solid> = listOf(ground.solid(ground.ys.max() + 30f)) + roofs.map { it.solid(-8f) } + blocks
+    val solids: List<Solid> = listOf(ground.solid(ground.ys.max() + 30f)) + roofs.map { it.solid(-8f) } + blocks + masonry
+
+    fun inside(x: Float, y: Float, moving: List<Solid> = emptyList()): Boolean {
+        for (k in 0 until solids.size + moving.size) {
+            val s = if (k < solids.size) solids[k] else moving[k - solids.size]
+            if (x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1) continue
+            val p = s.pts
+            var hit = false
+            var ax = p[p.size - 2]; var ay = p[p.size - 1]
+            for (i in p.indices step 2) {
+                if ((ay > y) != (p[i + 1] > y) && x < (p[i] - ax) * (y - ay) / (p[i + 1] - ay) + ax) hit = !hit
+                ax = p[i]; ay = p[i + 1]
+            }
+            if (hit) return true
+        }
+        return false
+    }
 
     fun inSlow(x: Float, y: Float) = y > 0.3f && slow.any { x > it.x0 && x < it.x1 }
 

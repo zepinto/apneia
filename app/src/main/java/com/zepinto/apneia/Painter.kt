@@ -22,6 +22,9 @@ import com.zepinto.apneia.sim.PropKind
 import com.zepinto.apneia.sim.Refill
 import com.zepinto.apneia.sim.Solid
 import com.zepinto.apneia.sim.Tangle
+import com.zepinto.apneia.sim.Village
+import com.zepinto.apneia.sim.VillageAct
+import com.zepinto.apneia.sim.Vista
 import com.zepinto.apneia.sim.World
 import java.util.Random
 import kotlin.math.PI
@@ -148,11 +151,17 @@ class Painter {
     private val chunks = ArrayList<Chunk>()
     private val blades = ArrayList<Blade>()
     private val trees = ArrayList<Chunk>()
+    private val masonry = ArrayList<Chunk>()
 
     private fun build(world: World) {
         val lv = world.level
         built = lv
-        chunks.clear(); blades.clear(); trees.clear()
+        chunks.clear(); blades.clear(); trees.clear(); masonry.clear()
+        for (s in lv.masonry) {
+            val q = Path(); q.moveTo(s.pts[0], s.pts[1])
+            for (i in 1 until s.pts.size / 2) q.lineTo(s.pts[2 * i], s.pts[2 * i + 1])
+            q.close(); masonry += Chunk(s.x0, s.x1, q)
+        }
         val r = Random(77)
         fun cut(p: Profile, far: Float, down: Boolean) {
             var i = 0
@@ -174,7 +183,8 @@ class Painter {
                 val y = p.at(x)
                 val flat = abs(p.at(x + 0.2f) - y) < 0.25f
                 val clump = sin(x * 0.7f) + sin(x * 0.23f + 2f)
-                if (flat && clump > -0.4f) blades += Blade(x, y, (if (down) 0.25f else 0.2f) + r.nextFloat() * (if (y < 0f) 0.25f else 0.55f + 0.2f * clump),
+                val indoors = lv.props.any { it.kind == PropKind.ROOM && x > it.x && x < it.x1 }
+                if (flat && clump > -0.4f && !indoors) blades += Blade(x, y, (if (down) 0.25f else 0.2f) + r.nextFloat() * (if (y < 0f) 0.25f else 0.55f + 0.2f * clump),
                     r.nextFloat() * 6f, down, 0.02f + r.nextFloat() * 0.03f)
                 x += 0.1f + r.nextFloat() * 0.22f
             }
@@ -210,11 +220,24 @@ class Painter {
 
     // ---- the Child ----
 
-    private var ang = -1.57f
-    private var kick = 0f
-    private val scarfX = FloatArray(8)
-    private val scarfY = FloatArray(8)
-    private var scarfReady = false
+    private class Pose { var ang = -1.57f; var kick = 0f; val scarfX = FloatArray(8); val scarfY = FloatArray(8); var scarfReady = false }
+    private val me = Pose()
+    private val other = Pose()
+
+    private fun move(pose: Pose, ch: com.zepinto.apneia.sim.Child, alive: Boolean, dt: Float) {
+        val speed = hypot(ch.vx, ch.vy)
+        val target = when {
+            ch.onLand -> -1.57f
+            speed > 0.35f && alive -> atan2(ch.vy, ch.vx)
+            !alive -> 0.6f
+            else -> -1.57f + ch.facing * 0.35f
+        }
+        var d = target - pose.ang
+        while (d > PI) d -= (2 * PI).toFloat()
+        while (d < -PI) d += (2 * PI).toFloat()
+        pose.ang += d * (1 - exp(-dt * (if (speed > 0.35f || ch.onLand) 6f else 1.8f)))
+        pose.kick += dt * (if (!alive) 0.3f else 1.6f + speed * 3.4f)
+    }
 
     private class Mote(var x: Float, var y: Float, val z: Float, val s: Float)
     private val motes = Random(4).let { r -> List(110) { Mote(r.nextFloat() * 30f, r.nextFloat() * 14f, 0.5f + r.nextFloat(), 0.012f + r.nextFloat() * 0.03f) } }
@@ -224,7 +247,7 @@ class Painter {
 
     fun reset(world: World) {
         camX = world.child.x + 2f; camY = world.child.y - 0.6f
-        scarfReady = false; beads.clear()
+        me.scarfReady = false; other.scarfReady = false; beads.clear()
     }
 
     fun puff(x: Float, y: Float, n: Int) { repeat(n) { beads += Bead(x + (rnd.nextFloat() - 0.5f) * 0.5f, y + (rnd.nextFloat() - 0.5f) * 0.5f, 0.02f + rnd.nextFloat() * 0.05f, 2.5f) } }
@@ -246,17 +269,8 @@ class Painter {
         camY += (wantY - camY) * k
 
         val speed = hypot(ch.vx, ch.vy)
-        val target = when {
-            ch.onLand -> -1.57f
-            speed > 0.35f && world.dead < 0f -> atan2(ch.vy, ch.vx)
-            world.dead >= 0f -> 0.6f
-            else -> -1.57f + ch.facing * 0.35f
-        }
-        var d = target - ang
-        while (d > PI) d -= (2 * PI).toFloat()
-        while (d < -PI) d += (2 * PI).toFloat()
-        ang += d * (1 - exp(-dt * (if (speed > 0.35f || ch.onLand) 6f else 1.8f)))
-        kick += dt * (if (world.dead >= 0f) 0.3f else 1.6f + speed * 3.4f)
+        move(me, ch, world.dead < 0f, dt)
+        (world.act as? VillageAct)?.let { move(other, it.ghost, true, dt) }
 
         if (beads.size < 160) {
             for (v in world.vessels) if (v.fill < 1f && v.refill == Refill.VENT && rnd.nextFloat() < dt * 14f) beads += Bead(v.x, v.y + 0.1f, 0.03f + rnd.nextFloat() * 0.03f, 0.5f)
@@ -293,7 +307,7 @@ class Painter {
         surface(c, world, true)
         murk(c, world)
         motes(c)
-        if (world.child.y > 1f && world.ended < 1f) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(16f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
+        if (world.child.y > 1f && world.ended < 1f) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(26f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
         c.restore()
         post(c, world, fade, dim)
     }
@@ -311,10 +325,10 @@ class Painter {
         c.drawRect(left, maxOf(0f, top), right, bottom, water)
         c.save()
         c.clipRect(left, maxOf(0f, top), right, bottom)
-        val floor = world.level.ground.at(camX).coerceAtMost(16f)
+        val floor = world.level.ground.at(camX).coerceAtMost(26f)
         for ((i, l) in back.withIndex()) {
             drawLayer(c, l, floor, 0f, 1f - 0.85f * (world.ended / 4f).coerceIn(0f, 1f))
-            if (i == 1) village(c, world)
+            if (i == 1) if (world.level.vista == Vista.DAM) damFar(c, world) else village(c, world)
             fill.color = grey(120, 0.05f); c.drawRect(left, maxOf(0f, top), right, bottom, fill)
         }
         // Light falling from the surface.
@@ -367,6 +381,7 @@ class Painter {
 
     private fun terrain(c: Canvas, world: World) {
         fill.color = black
+        for (k in masonry) if (k.x1 > left - 1f && k.x0 < right + 1f) c.drawPath(k.path, fill)
         for (k in chunks) if (k.x1 > left - 1f && k.x0 < right + 1f) c.drawPath(k.path, fill)
         path.rewind()
         for (b in blades) {
@@ -452,6 +467,8 @@ class Painter {
                     c.drawLine(p.x - 2.7f, p.y + 5f, p.x - 1.9f, p.y - 4f, line); c.drawLine(p.x + 2.6f, p.y + 5f, p.x + 1.9f, p.y - 4f, line)
                 }
                 PropKind.TREES -> {}
+                PropKind.ROOM -> room(c, p.x, p.y, p.x1, p.y1)
+                PropKind.CHAIR -> chair(c, p.x, p.y)
                 PropKind.WALLS -> terraces(c, world, p.x, p.x1)
             }
         }
@@ -479,6 +496,7 @@ class Painter {
             c.restore()
             if (v.refill == Refill.SPIDER) spider(c, world, v.x, y, v.fill)
         }
+        (world.act as? VillageAct)?.let { village3(c, world, it) }
         (world.act as? OrchardAct)?.let { orchard(c, world, it) }
         for ((i, p) in lv.lost.withIndex()) if (!world.lostTaken[i]) {
             val y = p[1] + sin(t * 1.3f) * 0.08f
@@ -574,9 +592,14 @@ class Painter {
     }
 
     private fun child(c: Canvas, world: World) {
-        val ch = world.child
         val alive = world.dead < 0f
-        val light = if (alive) 0.35f + 0.65f * (ch.lungs / World.LUNGS) else (1f - world.dead * 2f).coerceIn(0f, 1f) * 0.35f
+        val light = if (alive) 0.35f + 0.65f * (world.child.lungs / World.LUNGS) else (1f - world.dead * 2f).coerceIn(0f, 1f) * 0.35f
+        figure(c, world.child, me, light, black, false)
+    }
+
+    /** A child, swimming or walking. long: the Sister's hair. */
+    private fun figure(c: Canvas, ch: com.zepinto.apneia.sim.Child, pose: Pose, light: Float, ink: Int, long: Boolean) {
+        val ang = pose.ang; val kick = pose.kick; val scarfX = pose.scarfX; val scarfY = pose.scarfY
         val dx = cos(ang); val dy = sin(ang)
         val side = if (abs(dx) > 0.12f) (if (dx > 0) 1f else -1f) else ch.facing
         // Belly direction, always the lower side when swimming, the front when upright.
@@ -587,10 +610,10 @@ class Painter {
         ch.hug?.let { halo(c, it.x, it.y, 3.4f, 0.4f); bubble(c, it, 1f) }
         halo(c, X(0.45f, 0.08f), Y(0.45f, 0.08f), 1.7f, 0.34f * light)
 
-        line.color = black
+        line.color = ink
         // Scarf
         val nx = X(0.27f, -0.04f); val ny = Y(0.27f, -0.04f)
-        if (!scarfReady) { for (i in scarfX.indices) { scarfX[i] = nx; scarfY[i] = ny + i * 0.1f }; scarfReady = true }
+        if (!pose.scarfReady) { for (i in scarfX.indices) { scarfX[i] = nx; scarfY[i] = ny + i * 0.1f }; pose.scarfReady = true }
         scarfX[0] = nx; scarfY[0] = ny
         for (i in 1 until scarfX.size) {
             scarfX[i] += sin(t * 2.4f + i * 0.8f) * 0.0025f - ch.facing * 0.0015f; scarfY[i] += if (ch.onLand) 0.03f else 0.002f
@@ -620,7 +643,7 @@ class Painter {
         path.moveTo(X(0.3f, -0.07f), Y(0.3f, -0.07f)); path.lineTo(X(0.3f, 0.08f), Y(0.3f, 0.08f))
         path.quadTo(X(0.05f, 0.16f), Y(0.05f, 0.16f), X(-0.27f, 0.17f + sin(kick) * 0.02f), Y(-0.27f, 0.17f))
         path.lineTo(X(-0.24f, -0.15f), Y(-0.24f, -0.15f)); path.quadTo(X(0.05f, -0.14f), Y(0.05f, -0.14f), X(0.3f, -0.07f), Y(0.3f, -0.07f))
-        path.close(); fill.color = black; c.drawPath(path, fill)
+        path.close(); fill.color = ink; c.drawPath(path, fill)
         // Arms
         val hug = ch.hug
         for (arm in 0..1) {
@@ -642,12 +665,17 @@ class Painter {
                 c.drawLine(X(ef, es), Y(ef, es), X(ef + cos(b) * 0.2f, es + sin(b) * 0.2f), Y(ef + cos(b) * 0.2f, es + sin(b) * 0.2f), line)
             }
         }
-        if (ch.stone) { fill.color = black; c.drawCircle(X(-0.12f, 0.17f), Y(-0.12f, 0.17f), 0.11f, fill) }
+        if (ch.stone) { fill.color = ink; c.drawCircle(X(-0.12f, 0.17f), Y(-0.12f, 0.17f), 0.11f, fill) }
         // Head, hair, mask. In water the face looks where the Child is going.
         val hx = X(0.45f, 0.03f); val hy = Y(0.45f, 0.03f)
-        fill.color = black; c.drawCircle(hx, hy, 0.185f, fill)
+        fill.color = ink; c.drawCircle(hx, hy, 0.185f, fill)
         line.strokeWidth = 0.05f
-        for (i in 0..3) { val a = i * 0.16f - 0.24f; val s = sin(t * 2f + i) * 0.03f
+        if (long) for (i in 0..4) {
+            val s = sin(t * 1.4f + i * 0.7f) * 0.09f
+            path.rewind(); path.moveTo(hx - bx * 0.1f, hy - by * 0.1f)
+            path.quadTo(hx - bx * 0.32f - dx * (0.1f + i * 0.05f), hy - by * 0.32f - dy * (0.1f + i * 0.05f), hx - bx * (0.2f + s + i * 0.03f) - dx * (0.4f + i * 0.07f), hy - by * (0.2f + s + i * 0.03f) - dy * (0.4f + i * 0.07f))
+            c.drawPath(path, line)
+        } else for (i in 0..3) { val a = i * 0.16f - 0.24f; val s = sin(t * 2f + i) * 0.03f
             c.drawLine(hx - bx * 0.1f, hy - by * 0.1f, hx + dx * a - bx * (0.24f + s), hy + dy * a - by * (0.24f + s), line) }
         val mf = if (ch.onLand || abs(dy) > 0.9f) 0.02f else 0.09f; val ms = 0.1f
         val mx = hx + dx * mf + bx * ms; val my = hy + dy * mf + by * ms
@@ -677,6 +705,7 @@ class Painter {
                 var fy = hash(i, q + 50) + t * k.vy / tall; fy -= Math.floor(fy.toDouble()).toFloat()
                 val x = k.x0 + fx * wide; val y = k.y0 + fy * tall
                 if (x < left - 1f || x > right + 1f || y < 0.15f) continue
+                if (world.act.sheltered(x, y)) continue
                 val s = k.strength(x, y) * minOf(1f, hypot(k.vx, k.vy) * 0.6f)
                 line.color = grey(235, 0.3f * s * (0.4f + 0.6f * hash(i, q + 99))); line.strokeWidth = 0.022f
                 c.drawLine(x, y, x - k.vx * 0.3f, y - k.vy * 0.3f + sin(t + i) * 0.04f, line)
@@ -697,6 +726,123 @@ class Painter {
         fogMatrix.setScale(r, r); fogMatrix.postTranslate(world.child.x, world.child.y)
         fogShader.setLocalMatrix(fogMatrix); fog.shader = fogShader; fog.alpha = (255 * m).toInt()
         c.drawRect(left, maxOf(top, 0f), right, bottom, fog)
+    }
+
+    // ---- the Village ----
+
+    /** The dim back wall of a room, with pale windows. */
+    private fun room(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) {
+        fill.color = grey(16, 0.62f)
+        c.drawRect(x0, y0, x1, y1, fill)
+        var x = x0 + 2.6f; var i = 0
+        while (x < x1 - 2.4f) {
+            if (hash(i, x0.toInt()) > 0.3f && x0 != Village.DOOR_X && x > left - 2f && x < right + 2f) {
+                val wy = (y0 + y1) / 2 - 0.5f + (x - x0) / (x1 - x0) * (if (x1 - x0 > 32f) 1.2f else 0f)
+                fill.color = grey(165, 0.34f); c.drawRect(x, wy - 0.75f, x + 1.25f, wy + 0.8f, fill)
+                line.color = grey(10, 0.85f); line.strokeWidth = 0.07f
+                c.drawLine(x + 0.62f, wy - 0.75f, x + 0.62f, wy + 0.8f, line); c.drawLine(x, wy, x + 1.25f, wy, line); c.drawRect(x, wy - 0.75f, x + 1.25f, wy + 0.8f, line)
+            }
+            x += 4.3f; i++
+        }
+    }
+
+    private fun chair(c: Canvas, x: Float, y: Float) {
+        c.save(); c.translate(x, y + sin(t * 0.6f + x) * 0.12f); c.rotate(sin(t * 0.3f + x * 2f) * 18f + x * 40f)
+        line.color = black; line.strokeWidth = 0.07f
+        c.drawLine(-0.25f, -0.55f, -0.25f, 0.42f, line); c.drawLine(0.22f, 0f, 0.22f, 0.42f, line); c.drawLine(-0.25f, 0f, 0.25f, 0f, line); c.drawLine(-0.25f, -0.45f, -0.05f, -0.45f, line); c.drawLine(-0.25f, -0.25f, -0.05f, -0.25f, line)
+        c.restore()
+    }
+
+    private fun village3(c: Canvas, world: World, a: VillageAct) {
+        // The wardrobe, and the air under it.
+        if (left < 38f && right > 30f) {
+            val up = a.rise * 2.65f; val x0 = Village.WARDROBE_X0; val x1 = Village.WARDROBE_X1; val y0 = 9.95f + 0.7f - up; val y1 = 12.75f - up
+            val f = a.air / Village.WARDROBE_AIR
+            if (f > 0f) { halo(c, (x0 + x1) / 2, y1, 1.9f, 0.45f * f); fill.color = grey(230, 0.75f); c.drawRect(x0 + 0.12f, y1 - 0.1f, x1 - 0.12f, y1 + 0.02f + 0.26f * f, fill) }
+            fill.color = black; c.drawRect(x0, y0, x1, y1, fill); c.drawRect(x0 - 0.1f, y0 - 0.02f, x1 + 0.1f, y0 + 0.14f, fill)
+            line.color = grey(70, 0.8f); line.strokeWidth = 0.03f
+            c.drawLine((x0 + x1) / 2, y0 + 0.25f, (x0 + x1) / 2, y1 - 0.12f, line); c.drawRect(x0 + 0.2f, y0 + 0.3f, (x0 + x1) / 2 - 0.14f, y1 - 0.2f, line); c.drawRect((x0 + x1) / 2 + 0.14f, y0 + 0.3f, x1 - 0.2f, y1 - 0.2f, line)
+            if (a.rise < 0.5f) { fill.color = black; c.drawRect(x0 + 0.15f, 12.75f, x0 + 0.35f, 14.1f, fill); c.drawRect(x1 - 0.35f, 12.75f, x1 - 0.15f, 14.1f, fill) }
+        }
+        // Moonlight through the broken roof.
+        val bx = Village.BEAM_X
+        if (left < bx + 2f && right > bx - 2f) {
+            val roof = Village.roofAt(bx)
+            for (k in 0..2) { fill.color = grey(255, 0.11f); val e = k * 0.14f; c.drawRect(bx - 0.62f + e, roof - 0.4f, bx + 0.62f - e, 14f, fill) }
+        }
+        if (a.ray) {
+            for (k in 0..2) { line.color = grey(255, 0.16f + 0.14f * k); line.strokeWidth = 0.5f - k * 0.2f; c.drawLine(a.rx, a.ry, a.ex, a.ey, line) }
+            halo(c, a.ex, a.ey, 1.1f, 0.6f)
+        }
+        for ((n, e) in a.eels.withIndex()) if (e.x > left - 2f && e.x < right + 2f) {
+            val g = world.level.ground.at(e.x)
+            for (i in 0 until 7) {
+                val down = i % 2 == 0
+                val x = e.x - 0.75f + i * 0.25f; val len = (3.4f - (i % 3) * 0.4f) * e.out + 0.12f
+                val y = if (down) g - 3.75f else g + 0.1f; val dir = if (down) 1f else -1f
+                line.color = black; line.strokeWidth = 0.17f
+                path.rewind(); path.moveTo(x, y)
+                for (s in 1..8) { val q = s / 8f; path.lineTo(x + sin(t * 2.2f + s * 0.9f + i * 1.7f + n) * 0.22f * q * (0.4f + e.out), y + dir * len * q) }
+                c.drawPath(path, line)
+                if (e.out > 0.3f) { val hx = x + sin(t * 2.2f + 7.2f + i * 1.7f + n) * 0.22f * (0.4f + e.out); fill.color = grey(235, 0.8f * e.out); c.drawCircle(hx + 0.06f, y + dir * len, 0.042f, fill); c.drawCircle(hx - 0.06f, y + dir * len, 0.042f, fill) }
+            }
+        }
+        // The harmonium and the slate with its tune.
+        if (left < 105f && right > 80f) {
+            for (i in 0 until 5) {
+                val x = Village.pipeX[i]; val len = 2.3f - Village.pipeNote[i] * 0.42f; val m = Village.PIPE_MOUTH
+                val lit = (1f - a.rang[i] / 1.4f).coerceIn(0f, 1f)
+                if (lit > 0f) halo(c, x, m - 0.1f, 1.7f, lit * 0.8f)
+                fill.color = black; c.drawRect(x - 0.27f, m - len, x + 0.27f, m - 0.2f, fill)
+                path.rewind(); path.moveTo(x - 0.27f, m - 0.25f); path.lineTo(x - 0.5f, m + 0.05f); path.lineTo(x + 0.5f, m + 0.05f); path.lineTo(x + 0.27f, m - 0.25f); path.close(); c.drawPath(path, fill)
+                line.color = grey((120 + 130 * lit).toInt(), 0.75f); line.strokeWidth = 0.05f; c.drawLine(x - 0.42f, m + 0.05f, x + 0.42f, m + 0.05f, line)
+                line.color = grey(90, 0.6f); line.strokeWidth = 0.03f; c.drawLine(x - 0.17f, m - len + 0.1f, x - 0.17f, m - 0.35f, line)
+            }
+            fill.color = black; c.drawRect(87f, Village.PIPE_MOUTH - 1f, 95.8f, Village.PIPE_MOUTH - 0.72f, fill)
+            val sx = 99.2f; val sy = 14.9f
+            fill.color = grey(24); c.drawRect(sx - 1.7f, sy - 2.3f, sx + 1.7f, sy - 0.3f, fill)
+            line.color = black; line.strokeWidth = 0.12f; c.drawRect(sx - 1.7f, sy - 2.3f, sx + 1.7f, sy - 0.3f, line)
+            c.drawLine(sx - 1.3f, sy - 0.3f, sx - 1.5f, sy + 1.2f, line); c.drawLine(sx + 1.3f, sy - 0.3f, sx + 1.5f, sy + 1.2f, line)
+            for (i in 0 until 5) {
+                val len = (2.3f - Village.tune[i] * 0.42f) * 0.72f
+                line.color = grey(240, if (i < a.played) 1f else 0.42f); line.strokeWidth = 0.13f
+                c.drawLine(sx - 1.2f + i * 0.6f, sy - 0.5f, sx - 1.2f + i * 0.6f, sy - 0.5f - len, line)
+                if (i < a.played) halo(c, sx - 1.2f + i * 0.6f, sy - 0.5f - len / 2, 0.6f, 0.35f)
+            }
+            if (a.door < 1f) { fill.color = black; c.drawRect(Village.DOOR_X - 0.3f, 12.9f + a.door * 3f, Village.DOOR_X + 0.3f, 16.3f, fill) }
+        }
+        // Somebody on the other side of the glass.
+        if (right > 104f && left < 121f) {
+            for (i in 0..3) {
+                val x = 105.4f + i * 3.4f
+                fill.color = grey(170, 0.4f); c.drawRect(x, 12.6f, x + 2.8f, 15.2f, fill)
+            }
+            if (a.ghostShown > 0f) {
+                c.save(); c.clipRect(105.4f, 12.6f, 118.4f, 15.2f)
+                figure(c, a.ghost, other, 0.3f * a.ghostShown, grey(22, 0.95f * a.ghostShown), true)
+                if (a.pointing > 0.6f) { line.color = grey(34, 0.85f * a.ghostShown); line.strokeWidth = 0.08f; c.drawLine(a.ghost.x, a.ghost.y - 0.1f, a.ghost.x + 0.38f, a.ghost.y + 0.42f, line) }
+                c.restore()
+            }
+            for (i in 0..3) {
+                val x = 105.4f + i * 3.4f
+                line.color = black; line.strokeWidth = 0.11f; c.drawRect(x, 12.6f, x + 2.8f, 15.2f, line)
+                line.strokeWidth = 0.06f; c.drawLine(x + 1.4f, 12.6f, x + 1.4f, 15.2f, line); c.drawLine(x, 13.9f, x + 2.8f, 13.9f, line)
+            }
+        }
+    }
+
+    /** The dam, filling the end of the valley. */
+    private fun damFar(c: Canvas, world: World) {
+        val e = world.level.endX
+        if (right < e) return
+        val x = e + 17f + (camX - e) * 0.2f
+        halo(c, x - 4f, 20f, 24f, 0.45f)
+        path.rewind(); path.moveTo(x, -2f); path.quadTo(x - 1.5f, 22f, x - 7f, 60f); path.lineTo(x + 60f, 60f); path.lineTo(x + 60f, -2f); path.close()
+        fill.color = grey(8, 0.82f); c.drawPath(path, fill)
+        fill.color = grey(215, 0.4f)
+        for (i in 0..5) c.drawRect(x + 2.5f + i * 3.4f, 25f, x + 3.5f + i * 3.4f, 28.5f, fill)
+        line.color = grey(60, 0.5f); line.strokeWidth = 0.07f
+        for (i in 0..7) c.drawLine(x - i * 0.35f, 4f + i * 5f, x + 60f, 4f + i * 5f, line)
     }
 
     // ---- the Orchard ----

@@ -122,4 +122,47 @@ class RiddleTest {
     }
 
     @Test fun theLeeIsTooLongForOneBreath() = assertTrue(orchard(4, Go(146f, 7.2f), Go(181f, 8.8f)).died)
+
+    // ---- the Village ----
+
+    private fun village(cp: Int, vararg s: Step) = play(cp, s.toList(), Village.level())
+
+    @Test fun villageCanBeFinished() {
+        val r = play(0, Bot.village.flatten(), Village.level())
+        assertTrue(r.toString(), r.w.ended >= 0f)
+        assertEquals(4, r.w.checkpoint)
+    }
+
+    @Test fun eachPartOfTheVillageLeavesBreath() {
+        for (cp in 0..4) { val r = play(cp, Bot.village[cp], Village.level()); assertTrue("part $cp $r", (r.bot.done || r.w.ended >= 0f) && r.minLungs > 2.5f) }
+    }
+
+    @Test fun theRoofsCannotBeSwumOver() {
+        val r = village(0, Go(12f, 0.2f), Go(40f, 2f, 20f))
+        assertTrue(r.toString(), r.w.child.x < 25f)
+    }
+
+    @Test fun theWardrobeBlocksTheDoor() = assertTrue(village(1, Go(32f, 11.4f), Go(38f, 11.4f, 6f)).let { it.bot.stuck && it.w.child.x < 34f })
+
+    @Test fun eelsStrikeInTheDark() = assertTrue(village(2, Go(66f, 14.8f), Go(61f, 14f), Go(58f, 13.5f)).let { it.died && it.minLungs > 1f })
+
+    @Test fun aLevelMirrorDoesNotReachTheEels() {
+        val w = World(Village.level()).apply { respawn(2, true) }
+        w.child.x = Village.BEAM_X - 0.42f; w.child.y = 11f; w.child.hug = Bubble(43.7f, 11f, 40f)
+        w.step(Input(hold = true))
+        val a = w.act as VillageAct
+        assertTrue(a.ray); assertTrue(a.ex < 56f)
+        w.step(Input(hold = true, aimX = 0.96f, aimY = 0.27f))
+        assertTrue("${a.ex}", a.ex > 60f)
+    }
+
+    @Test fun aWrongNoteStartsTheTuneAgain() {
+        val w = World(Village.level()).apply { respawn(3, true) }
+        val a = w.act as VillageAct
+        fun blow(note: Int) { w.bubbles += Bubble(Village.pipeX[Village.pipeNote.indexOf(note)], 12.7f, 3f); repeat(60) { w.step(Input()) } }
+        blow(2); blow(4); assertEquals(2, a.played)
+        blow(0); assertEquals(0, a.played)
+        for (n in Village.tune) blow(n)
+        assertTrue(a.open)
+    }
 }

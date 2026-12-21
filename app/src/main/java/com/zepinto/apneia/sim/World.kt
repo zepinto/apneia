@@ -9,7 +9,7 @@ import kotlin.math.hypot
 class Input(var mx: Float = 0f, var my: Float = 0f, var hold: Boolean = false, var aimX: Float = 0f,
     var aimY: Float = 0f, var tap: Boolean = false, var drop: Boolean = false)
 
-enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH }
+enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH, PIPE, CHIME, WRONG, HISS, WHISPER }
 
 /** air is counted in seconds of breath at the surface; depth squeezes it into volume(). */
 class Bubble(var x: Float, var y: Float, var air: Float) {
@@ -54,6 +54,12 @@ class World(val level: Level = Shore.level()) {
     val vessels = level.vessels.map { Vessel(it.x, it.y, it.volume, it.refill) }
     val lostTaken = BooleanArray(level.lost.size)
     val sounds = ArrayList<Sound>()
+    /** One playback rate for each PIPE and CHIME in sounds, in the same order. */
+    val pitches = ArrayDeque<Float>()
+    /** How badly the last breath at the surface was needed, 0 to 1. */
+    var need = 0f
+    var aimX = 0f
+    var aimY = 0f
     var checkpoint = 0
     var time = 0f
     /** Seconds since the blackout began, or -1. */
@@ -91,6 +97,7 @@ class World(val level: Level = Shore.level()) {
     /** The water's own velocity at a point. */
     fun flow(x: Float, y: Float, out: FloatArray) {
         out[0] = 0f; out[1] = 0f
+        if (act.sheltered(x, y)) return
         for (k in level.currents) if (act.currentOn(k.id)) { val s = k.strength(x, y); out[0] += k.vx * s; out[1] += k.vy * s }
     }
 
@@ -133,6 +140,7 @@ class World(val level: Level = Shore.level()) {
     }
 
     private fun hands(input: Input) {
+        aimX = input.aimX; aimY = input.aimY
         val ch = child
         if (!input.hold && ch.hug != null) letGo()
         if (!input.hold && act.holding) act.letGo()
@@ -243,7 +251,7 @@ class World(val level: Level = Shore.level()) {
         ch.breathing = ch.y < levelAt(ch.x, ch.y) + 0.3f
         if (ended >= 0f) return
         if (ch.breathing) {
-            if (!gasped) { gasped = true; if (ch.lungs < 12f) sounds += Sound.GASP }
+            if (!gasped) { gasped = true; if (ch.lungs < 12f) { need = 1f - ch.lungs / 12f; sounds += Sound.GASP } }
             ch.lungs = minOf(LUNGS, ch.lungs + 10f * DT)
             for (i in checkpoint + 1 until level.checkpoints.size) {
                 val p = level.checkpoints[i]

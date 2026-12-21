@@ -116,7 +116,8 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
     private fun react(dt: Float) {
         val ch = world.child
         for (s in world.sounds) {
-            audio.play(s)
+            audio.play(s, if (s == Sound.PIPE || s == Sound.CHIME) world.pitches.removeFirstOrNull() ?: 1f else 1f,
+                if (s == Sound.GASP) 0.4f + 0.6f * world.need else 1f)
             when (s) {
                 Sound.HUG, Sound.STONE -> buzz(18, 90)
                 Sound.POP, Sound.LOST -> painter.puff(ch.x + ch.facing * 0.4f, ch.y - 0.2f, 6)
@@ -126,7 +127,7 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                 else -> {}
             }
         }
-        world.sounds.clear()
+        world.sounds.clear(); world.pitches.clear()
         audio.under = if (ch.y > world.levelAt(ch.x, ch.y) + 0.25f) 1f else 0f
         audio.bell = 0.12f + 0.25f * (ch.x / world.level.endX).coerceIn(0f, 1f)
         world.flow(ch.x, ch.y, flow)

@@ -15,6 +15,8 @@ open class Act(protected val w: World) {
     /** Extra upward pull on the Child. */
     open val lift get() = 0f
     open fun currentOn(id: Int) = true
+    /** Walls keep the currents out here. */
+    open fun sheltered(x: Float, y: Float) = false
     open fun murk(x: Float) = 0f
     /** A bubble was breathed out or burst here. */
     open fun hear(x: Float, y: Float) {}

@@ -38,9 +38,9 @@ class Audio(private val context: Context) {
 
     private fun loop(id: Int): MediaPlayer? = MediaPlayer.create(context, id, attributes, 0)?.apply { isLooping = true; setVolume(0f, 0f) }
 
-    fun play(s: Sound) {
+    fun play(s: Sound, pitch: Float = 1f, volume: Float = 1f) {
         val vary = when (s) { Sound.STROKE, Sound.STEP, Sound.EXHALE, Sound.POP, Sound.HUG -> 0.9f + Math.random().toFloat() * 0.2f; else -> 1f }
-        ids[s]?.let { if (it != 0) pool.play(it, 1f, 1f, 1, 0, vary) }
+        ids[s]?.let { if (it != 0) pool.play(it, volume, volume, 1, 0, vary * pitch) }
     }
 
     fun heartbeat(strength: Float) { if (heart != 0) pool.play(heart, strength, strength, 2, 0, 0.95f + 0.15f * strength) }
