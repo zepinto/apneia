@@ -11,6 +11,8 @@ open class Act(protected val w: World) {
     open fun reach() = false
     /** What this chapter offers here comes before bubbles and stones. */
     open fun urgent() = false
+    /** The held bubble is not breathed from. */
+    open val keeps get() = false
     /** Can a big bubble hold the Child's feet to the roof? */
     open val upsideDown get() = false
     open fun grab() {}

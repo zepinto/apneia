@@ -16,6 +16,8 @@ import com.zepinto.apneia.sim.Apple
 import com.zepinto.apneia.sim.Bubble
 import com.zepinto.apneia.sim.Catfish
 import com.zepinto.apneia.sim.Orchard
+import com.zepinto.apneia.sim.Bell
+import com.zepinto.apneia.sim.BellAct
 import com.zepinto.apneia.sim.Dam
 import com.zepinto.apneia.sim.DamAct
 import com.zepinto.apneia.sim.Ice
@@ -187,7 +189,7 @@ class Painter {
                 val y = p.at(x)
                 val flat = abs(p.at(x + 0.2f) - y) < 0.25f
                 val clump = sin(x * 0.7f) + sin(x * 0.23f + 2f)
-                val indoors = lv.props.any { (it.kind == PropKind.ROOM || it.kind == PropKind.GALLERY) && x > it.x && x < it.x1 }
+                val indoors = lv.props.any { (it.kind == PropKind.ROOM || it.kind == PropKind.CHURCH || it.kind == PropKind.GALLERY) && x > it.x && x < it.x1 }
                 if (flat && clump > -0.4f && !indoors) blades += Blade(x, y, (if (down) 0.25f else 0.2f) + r.nextFloat() * (if (y < 0f) 0.25f else 0.55f + 0.2f * clump),
                     r.nextFloat() * 6f, down, 0.02f + r.nextFloat() * 0.03f)
                 x += 0.1f + r.nextFloat() * 0.22f
@@ -261,7 +263,8 @@ class Painter {
         t += dt
         val ch = world.child
         val ending = world.ended
-        val ice = world.level.vista == Vista.ICE
+        val end = world.level.vista == Vista.END
+        val ice = world.level.vista == Vista.ICE || end
         val wantH = if (ending >= 0f) (if (ice) 13f else 22f) else 9.5f
         viewH += (wantH - viewH) * (1 - exp(-dt * (if (ending >= 0f) 0.35f else 2f)))
         val k = 1 - exp(-dt * 1.9f)
@@ -270,7 +273,7 @@ class Painter {
         camX += sin(t * 71f) * shake * 0.09f
         camY += sin(t * 83f) * shake * 0.09f
         // Rather water above than black ground below.
-        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) (if (ice) 3f else 6f) else 0f)
+        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) (if (end) -1.6f else if (ice) 3f else 6f) else 0f)
         if (ending < 0f && ch.y > 0f) wantY = minOf(wantY, maxOf(world.level.ground.at(camX), ch.y + 0.4f) + 1.9f - viewH / 2)
         // Room for whoever walks above.
         if (ending < 0f && world.act is IceAct && ch.x > 94f && ch.x < 119f) wantY -= 1.3f
@@ -279,6 +282,11 @@ class Painter {
         val speed = hypot(ch.vx, ch.vy)
         move(me, ch, world.dead < 0f, dt)
         (world.act as? VillageAct)?.let { move(other, it.ghost, true, dt) }
+        (world.act as? BellAct)?.let { a ->
+            move(other, a.sister, true, dt)
+            // The thread of breath from the crack.
+            if (ending < 0f && world.dead < 0f && beads.size < 160 && sin(t * 1.1f) > 0.2f && rnd.nextFloat() < dt * 7f) beads += Bead(Bell.BELL_X + 0.5f, Bell.RIM - 3.4f, 0.03f + rnd.nextFloat() * 0.05f, 9f)
+        }
 
         if (beads.size < 160) {
             for (v in world.vessels) if (v.fill < 1f && v.refill == Refill.VENT && rnd.nextFloat() < dt * 14f) beads += Bead(v.x, v.y + 0.1f, 0.03f + rnd.nextFloat() * 0.03f, 0.5f)
@@ -309,13 +317,14 @@ class Painter {
         background(c, world)
         things(c, world)
         for (b in world.bubbles) bubble(c, b, 1f)
-        child(c, world)
+        if (world.act !is BellAct || world.ended < 2.6f) child(c, world)
         terrain(c, world)
+        if (world.act is BellAct) lid(c)
         streaks(c, world)
         surface(c, world, true)
         murk(c, world)
         motes(c)
-        if (world.child.y > 1f && world.ended < 1f) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(26f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
+        if (world.child.y > 1f && world.ended < 1f && world.act !is BellAct) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(26f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
         c.restore()
         post(c, world, fade, dim)
     }
@@ -408,7 +417,7 @@ class Painter {
     }
 
     private fun surface(c: Canvas, world: World, open: Boolean) {
-        if (top < 0.5f && bottom > -0.5f && world.act !is IceAct) {
+        if (top < 0.5f && bottom > -0.5f && world.act !is IceAct && world.act !is BellAct) {
             path.rewind()
             var x = left - 0.3f; var first = true
             while (x < right + 0.3f) {
@@ -479,6 +488,7 @@ class Painter {
                 PropKind.TREES -> {}
                 PropKind.ROOM -> room(c, p.x, p.y, p.x1, p.y1)
                 PropKind.CHAIR -> chair(c, p.x, p.y)
+                PropKind.CHURCH -> church(c, p.x, p.y, p.x1, p.y1)
                 PropKind.GALLERY -> gallery(c, p.x, p.y, p.x1, p.y1)
                 PropKind.WALLS -> terraces(c, world, p.x, p.x1)
             }
@@ -508,6 +518,7 @@ class Painter {
             if (v.refill == Refill.SPIDER) spider(c, world, v.x, y, v.fill)
         }
         (world.act as? VillageAct)?.let { village3(c, world, it) }
+        (world.act as? BellAct)?.let { bell(c, world, it) }
         (world.act as? IceAct)?.let { underIce(c, it) }
         (world.act as? DamAct)?.let { dam(c, world, it); iceLid(c, world, it) }
         (world.act as? OrchardAct)?.let { orchard(c, world, it) }
@@ -760,6 +771,24 @@ class Painter {
         }
     }
 
+    /** Stone walls and tall windows, with what is left of the light. */
+    private fun church(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) {
+        fill.color = grey(46, 0.8f); c.drawRect(x0, y0, x1, y1, fill)
+        val deep = y1 - y0 > 25f
+        for (row in 0 until (if (deep) 5 else 1)) {
+            val y = if (deep) y0 + 5f + row * 9f else (y0 + y1) / 2 - 0.6f
+            var x = x0 + 4.5f
+            while (x < x1 - 1.5f) {
+                if (x > left - 6f && x < right + 6f && y > top - 6f && y < bottom + 6f) {
+                    halo(c, x, y, 5f, 0.42f)
+                    fill.color = grey(170, 0.4f); c.drawRect(x - 0.55f, y - 1.2f, x + 0.55f, y + 1.7f, fill); c.drawArc(x - 0.55f, y - 1.9f, x + 0.55f, y - 0.5f, 180f, 180f, true, fill)
+                    line.color = grey(8, 0.8f); line.strokeWidth = 0.07f; c.drawLine(x, y - 1.9f, x, y + 1.7f, line); c.drawLine(x - 0.55f, y - 0.2f, x + 0.55f, y - 0.2f, line)
+                }
+                x += 7f
+            }
+        }
+    }
+
     /** Bare concrete, joints and a few dead lamps. */
     private fun gallery(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) {
         fill.color = grey(44, 0.7f); c.drawRect(x0, y0, x1, y1, fill)
@@ -869,6 +898,171 @@ class Painter {
         for (i in 0..5) c.drawRect(x + 2.5f + i * 3.4f, 25f, x + 3.5f + i * 3.4f, 28.5f, fill)
         line.color = grey(60, 0.5f); line.strokeWidth = 0.07f
         for (i in 0..7) c.drawLine(x - i * 0.35f, 4f + i * 5f, x + 60f, 4f + i * 5f, line)
+    }
+
+    // ---- the Bell ----
+
+    /** How many lost breaths were found: each lights a window at the end. */
+    var lights = 0
+
+    private fun lid(c: Canvas) {
+        if (top > Bell.ICE + 1f) return
+        fill.color = grey(150); c.drawRect(left, -4f, right, Bell.ICE, fill)
+        for (k in 0..2) { fill.color = grey(250, 0.16f); c.drawRect(left, Bell.ICE - 0.2f - k * 0.35f, right, Bell.ICE, fill) }
+        line.color = grey(255, 0.95f); line.strokeWidth = 0.05f; c.drawLine(left, Bell.ICE, right, Bell.ICE, line)
+        for (k in 0..2) { fill.color = grey(255, 0.09f); c.drawRect(0f, Bell.ICE, 9f, Bell.ICE + 0.6f + k * 0.7f, fill); c.drawRect(14.5f, Bell.ICE, maxOf(right, 15f), Bell.ICE + 0.6f + k * 0.7f, fill) }
+    }
+
+    private fun bell(c: Canvas, world: World, a: BellAct) {
+        // The altar bell on its bracket, with a ribbon round the clapper.
+        val ax = Bell.ALTAR_X
+        if (left < ax + 5f && right > ax - 5f && world.ended < 12f) {
+            val swing = if (a.rung in 0f..5f) sin(a.rung * 7f) * 24f * exp(-a.rung * 0.7f) else 0f
+            if (a.rung in 0f..4f) for (k in 0..2) { val r = (a.rung * 3.2f - k * 1.1f); if (r > 0f) { line.color = grey(240, 0.4f * exp(-r * 0.35f)); line.strokeWidth = 0.05f; c.drawCircle(ax, 44.2f, r, line) } }
+            line.color = black; line.strokeWidth = 0.12f; c.drawLine(ax, 37f, ax, 43.3f, line); c.drawLine(ax - 0.5f, 43.3f, ax + 0.5f, 43.3f, line)
+            halo(c, ax, 44.4f, 1.8f, 0.4f + 0.35f * a.last)
+            c.save(); c.rotate(swing, ax, 43.3f)
+            fill.color = black
+            path.rewind(); path.moveTo(ax - 0.2f, 43.35f); path.quadTo(ax - 0.42f, 43.6f, ax - 0.44f, 44.1f); path.lineTo(ax - 0.68f, 44.65f); path.lineTo(ax + 0.68f, 44.65f); path.lineTo(ax + 0.44f, 44.1f); path.quadTo(ax + 0.42f, 43.6f, ax + 0.2f, 43.35f); path.close(); c.drawPath(path, fill)
+            line.color = grey(190, 0.6f); line.strokeWidth = 0.035f; c.drawLine(ax - 0.68f, 44.65f, ax + 0.68f, 44.65f, line)
+            line.color = black; line.strokeWidth = 0.05f; c.drawLine(ax, 44.6f, ax + sin(t) * 0.05f, Bell.ROPE_Y, line); c.drawCircle(ax, 44.85f, 0.13f, fill)
+            if (!a.clapper) { line.color = grey(205, 0.8f); line.strokeWidth = 0.06f; c.drawLine(ax - 0.16f, 44.78f, ax + 0.16f, 44.92f, line); c.drawLine(ax - 0.16f, 44.95f, ax + 0.16f, 44.75f, line); c.drawLine(ax + 0.14f, 44.85f, ax + 0.4f, 45.3f + sin(t * 1.5f) * 0.08f, line) }
+            c.restore()
+            if (a.gone && a.last > 0.05f) bubbleAt(c, ax, 45.2f, 0.28f * a.last, 3f, a.last)
+        }
+        val e = world.ended
+        val x = Bell.BELL_X
+        if (e > Bell.LIGHT) gathering(c, a, e)
+        if (e > Bell.STIR) passing(c, a)
+        if (left < x + 8f && right > x - 8f) {
+            great(c, a, e)
+            if (e > Bell.DARK) {
+                for (ch in listOf(world.child to me, a.sister to other)) figure(c, ch.first, ch.second, 0.75f, black, ch.second === other)
+                line.color = black; line.strokeWidth = 0.085f
+                val y = world.child.y; c.drawLine(world.child.x + 0.1f, y - 0.2f, x - 1.35f, Bell.RIM - a.rise - 0.05f, line); c.drawLine(a.sister.x - 0.1f, a.sister.y - 0.2f, x + 1.35f, Bell.RIM - a.rise - 0.05f, line)
+            }
+            if (a.coiled) coil(c)
+        }
+        if (!a.coiled && !a.gone) catfish(c, a.cat)
+    }
+
+    private fun great(c: Canvas, a: BellAct, e: Float) {
+        val x = Bell.BELL_X; val y = Bell.RIM - a.rise
+        val stir = if (e in Bell.STIR..Bell.STIR + 2f) sin(t * 30f) * 1.2f * (e - Bell.STIR) / 2f else 0f
+        val lean = if (e < Bell.STIR) 7f else 7f * (1f - ((e - Bell.STIR) / 3f).coerceIn(0f, 1f))
+        halo(c, x, y - 2f, 5.5f, if (e > Bell.LIGHT) 0.75f else 0.35f)
+        c.save(); c.rotate(lean + stir + (if (e > Bell.STIR + 2f) sin(t * 0.8f) * 2f else 0f), x, y - 2f)
+        fill.color = black
+        path.rewind(); path.moveTo(x - 0.75f, y - Bell.TALL); path.quadTo(x - 1.25f, y - Bell.TALL + 0.35f, x - 1.25f, y - 2f); path.quadTo(x - 1.3f, y - 0.8f, x - 1.9f, y); path.lineTo(x + 1.9f, y)
+        path.quadTo(x + 1.3f, y - 0.8f, x + 1.25f, y - 2f); path.quadTo(x + 1.25f, y - Bell.TALL + 0.35f, x + 0.75f, y - Bell.TALL); path.close(); c.drawPath(path, fill)
+        c.drawRect(x - 0.35f, y - Bell.TALL - 0.4f, x + 0.35f, y - Bell.TALL + 0.1f, fill)
+        line.color = grey(150, 0.55f); line.strokeWidth = 0.05f
+        c.drawLine(x - 1.72f, y - 0.3f, x + 1.72f, y - 0.3f, line); c.drawLine(x - 1.24f, y - 2.1f, x + 1.24f, y - 2.1f, line); c.drawLine(x - 1.9f, y, x + 1.9f, y, line)
+        if (e > Bell.LIGHT) { fill.color = grey(250, 0.85f); c.drawRect(x - 1.8f, y - 0.03f, x + 1.8f, y + 0.12f, fill) }
+        // The crack, and the one who breathes behind it.
+        val glow = 0.75f + 0.2f * sin(t * 1.1f)
+        fill.color = grey(225, glow)
+        path.rewind(); path.moveTo(x + 0.5f, y - 3.5f); path.lineTo(x + 0.78f, y - 2.6f); path.lineTo(x + 0.62f, y - 1.9f); path.lineTo(x + 0.85f, y - 1.1f); path.lineTo(x + 0.2f, y - 1.35f); path.lineTo(x + 0.22f, y - 2.3f); path.lineTo(x + 0.4f, y - 2.8f); path.close(); c.drawPath(path, fill)
+        if (e < Bell.LIGHT) {
+            fill.color = black; c.drawCircle(x + 0.48f, y - 1.95f, 0.2f, fill); c.drawRect(x + 0.32f, y - 1.95f, x + 0.44f, y - 1.3f, fill)
+            line.color = grey(200, 0.9f); line.strokeWidth = 0.022f; c.drawLine(x + 0.5f, y - 1.95f, x + 0.6f, y - 1.93f, line)
+        }
+        c.restore()
+        if (e < Bell.STIR + 3f) { fill.color = black; for (k in 0..5) c.drawOval(x + 0.3f + k * 0.4f, Bell.RIM - 0.1f + (k % 2) * 0.12f, x + 1f + k * 0.42f, Bell.RIM + 0.7f, fill) }
+    }
+
+    /** The catfish wound round the bell, its eye open. */
+    private fun coil(c: Canvas) {
+        val x = Bell.BELL_X; val br = sin(t * 0.7f) * 0.08f
+        line.color = black
+        for (k in 0..2) {
+            line.strokeWidth = 1.7f - k * 0.3f + br
+            val y = 49.2f - k * 1.75f; val r = 3.3f - k * 0.45f
+            path.rewind(); path.moveTo(x - r, y - 0.1f); path.cubicTo(x - r * 0.6f, y + 0.8f, x + r * 0.6f, y + 0.8f, x + r, y - 0.2f); path.lineTo(x + r * 0.9f, y - 1f); c.drawPath(path, line)
+            line.color = grey(62, 0.8f); line.strokeWidth = 0.035f
+            path.rewind(); path.moveTo(x - r, y - 0.8f); path.cubicTo(x - r * 0.6f, y + 0.05f, x + r * 0.6f, y + 0.05f, x + r, y - 0.8f); c.drawPath(path, line); line.color = black
+        }
+        fill.color = black; c.drawOval(x - 4.5f, 47.8f, x - 1.9f, 50.1f, fill)
+        line.strokeWidth = 0.06f
+        for (k in 0..2) { path.rewind(); path.moveTo(x - 4.2f, 49.2f); path.quadTo(x - 5.1f, 48.5f + k * 0.7f, x - 5.6f - k * 0.2f, 48.8f + k * 0.5f + sin(t + k) * 0.2f); c.drawPath(path, line) }
+        fill.color = grey(215, 0.85f); c.drawCircle(x - 3.7f, 48.6f, 0.09f, fill)
+    }
+
+    /** Every bubble ever let go comes down the nave, the wrong way. */
+    private fun gathering(c: Canvas, a: BellAct, e: Float) {
+        val x = Bell.BELL_X; val y = Bell.RIM - a.rise
+        if (a.rise < 0.5f) for (i in 0 until 90) {
+            val f = ((e - Bell.LIGHT - hash(i, 1) * 3.4f) / 2.6f); if (f <= 0f || f >= 1f) continue
+            val g = f * f; val from = if (i % 3 == 0) 14f else -17f
+            val bx = x + from * (1 - g) + sin(f * 7f + i) * 0.4f * (1 - f); val by = 41f + hash(i, 2) * 6.5f + (y - 0.2f - 41f - hash(i, 2) * 6.5f) * g
+            bubbleAt(c, bx, by, 0.09f + hash(i, 3) * 0.24f, i * 1.7f, minOf(1f, f * 5f))
+        } else for (i in 0 until 46) {
+            var f = hash(i, 4) + t * (0.35f + 0.3f * hash(i, 5)); f -= Math.floor(f.toDouble()).toFloat()
+            bubbleAt(c, x + (hash(i, 6) - 0.5f) * 4.4f + sin(t * 3f + i) * 0.2f, y + 0.4f + f * 7f, 0.07f + hash(i, 3) * 0.2f, i * 1.7f, (1f - f) * 0.9f)
+        }
+    }
+
+    /** What the bell climbs past: the roofs, the orchard, the boat. A window is lit for each breath that was found. */
+    private fun passing(c: Canvas, a: BellAct) {
+        val x = Bell.BELL_X
+        fill.color = grey(9, 0.9f)
+        var n = 0
+        for (k in 0..5) {
+            val s = if (k % 2 == 0) -1f else 1f; val hx = x + s * (6.4f + (k / 2) * 3.4f); val hy = 27.5f + (k / 2) * 1.6f
+            fill.color = grey(9, 0.9f)
+            path.rewind(); path.moveTo(hx - 1.9f, 35f); path.lineTo(hx - 1.9f, hy); path.lineTo(hx - 2.3f, hy); path.lineTo(hx, hy - 1.9f); path.lineTo(hx + 2.3f, hy); path.lineTo(hx + 1.9f, hy); path.lineTo(hx + 1.9f, 35f); path.close(); c.drawPath(path, fill)
+            for (q in 0..1) {
+                val lit = n++ < lights; val wx = hx - 0.95f + q * 1.3f
+                if (lit) halo(c, wx + 0.3f, hy + 1.2f, 1.9f, 0.8f)
+                fill.color = if (lit) grey(255) else grey(70, 0.6f); c.drawRect(wx, hy + 0.8f, wx + 0.6f, hy + 1.6f, fill)
+            }
+        }
+        line.color = grey(9, 0.9f)
+        for (k in 0..3) {
+            val tx = x + (if (k % 2 == 0) -1f else 1f) * (6.5f + k * 1.5f)
+            line.strokeWidth = 0.32f; c.drawLine(tx, 25.6f, tx + 0.2f, 20f, line)
+            for (b in 0..5) { line.strokeWidth = 0.13f - b * 0.012f; val s = if (b % 2 == 0) -1f else 1f; val by = 22.8f - b * 0.55f; c.drawLine(tx + 0.1f, by, tx + s * (1.9f - b * 0.17f), by - 1.3f, line); c.drawLine(tx + s * 1f, by - 0.7f, tx + s * 1.2f, by - 1.9f, line) }
+        }
+        fill.color = grey(9, 0.9f)
+        path.rewind(); path.moveTo(x + 4.4f, 10.4f); path.quadTo(x + 5f, 12.2f, x + 7f, 12.2f); path.lineTo(x + 9f, 12.2f); path.quadTo(x + 10.8f, 12f, x + 11.4f, 10.1f); path.close(); c.drawPath(path, fill)
+    }
+
+    /** Black, silence; then the lake from far above. */
+    private fun ending(c: Canvas, world: World) {
+        val e = world.ended; if (e < 0f) return
+        val dark = if (e < Bell.LIGHT) (e / Bell.DARK).coerceIn(0f, 1f) else 1f - ((e - Bell.LIGHT) / 2.5f).coerceIn(0f, 1f)
+        if (dark > 0f) { fill.color = grey(0, dark); c.drawRect(0f, 0f, w, h, fill) }
+        if (e < Bell.STRIKE) return
+        fill.color = grey(178); c.drawRect(0f, 0f, w, h, fill)
+        // Wind-swept snow, and the shore's dark trees at one corner.
+        line.strokeWidth = h * 0.004f
+        for (i in 0 until 60) { line.color = grey(if (i % 2 == 0) 206 else 160, 0.5f); val x = hash(i, 11) * w; val y = hash(i, 12) * h; c.drawLine(x, y, x + w * (0.03f + 0.1f * hash(i, 13)), y + h * 0.015f, line) }
+        line.color = grey(20)
+        for (i in 0 until 34) {
+            val x = w * (0.005f + 0.26f * hash(i, 14) * hash(i, 15)); val y = h * (1f - 0.34f * hash(i, 16) * hash(i, 17)); val s = h * (0.02f + 0.028f * hash(i, 18)); line.strokeWidth = s * 0.2f
+            for (k in 0 until 9) { val an = k * 0.698f + i; val q = s * (0.75f + 0.35f * hash(i, 40 + k)); c.drawLine(x, y, x + cos(an) * q, y + sin(an) * q, line) }
+        }
+        val g = e - Bell.STRIKE; val cx = w * 0.52f; val cy = h * 0.52f
+        val r = h * 0.085f * (1 - exp(-g * 7f))
+        line.color = grey(60, 0.75f)
+        for (i in 0 until 11) {
+            val an = i * 0.571f + hash(i, 21) * 0.3f; val len = h * (0.12f + 0.22f * hash(i, 22)) * (1 - exp(-g * 5f))
+            line.strokeWidth = h * 0.0032f; val mx = cx + cos(an) * len * 0.6f; val my = cy + sin(an) * len * 0.5f; val bend = an + (hash(i, 23) - 0.5f) * 0.9f
+            c.drawLine(cx, cy, mx, my, line); line.strokeWidth = h * 0.002f; c.drawLine(mx, my, mx + cos(bend) * len * 0.45f, my + sin(bend) * len * 0.38f, line)
+        }
+        fill.color = grey(6); path.rewind()
+        for (i in 0 until 18) { val an = i / 18f * 6.2832f; val q = r * (0.86f + 0.24f * hash(i, 24)); if (i == 0) path.moveTo(cx + cos(an) * q, cy + sin(an) * q * 0.8f) else path.lineTo(cx + cos(an) * q, cy + sin(an) * q * 0.8f) }
+        path.close(); c.drawPath(path, fill)
+        // Two breaths.
+        for ((k, at) in floatArrayOf(Bell.FIRST, Bell.SECOND).withIndex()) {
+            val b = e - at; if (b < 0f || b > 5f) continue
+            val a = minOf(1f, b * 2.2f) * (1f - b / 5f)
+            for (i in 0 until 9) {
+                val s = h * (0.012f + 0.022f * b * (0.6f + 0.5f * hash(i, 31)))
+                halo(c, cx + (if (k == 0) -0.02f else 0.022f) * h + (hash(i, 32 + k) - 0.5f) * h * 0.05f * (1 + b) + b * h * 0.012f, cy - b * h * 0.022f + (hash(i, 34 + k) - 0.5f) * h * 0.035f * (1 + b), s * 2.1f, 0.6f * a)
+            }
+        }
+        if (e > Bell.CUT) { fill.color = grey(0); c.drawRect(0f, 0f, w, h, fill) }
     }
 
     // ---- the Ice ----
@@ -1219,6 +1413,7 @@ class Painter {
         grainMatrix.setScale(2f, 2f); grainMatrix.postTranslate(rnd.nextInt(512).toFloat(), rnd.nextInt(512).toFloat())
         grain.shader.setLocalMatrix(grainMatrix)
         c.drawRect(0f, 0f, w, h, grain)
+        (world.act as? BellAct)?.let { ending(c, world) }
         val f = maxOf(fade, dim, if (world.dead > 1.4f) (world.dead - 1.4f) else 0f)
         if (f > 0f) { fill.color = grey(0, f); c.drawRect(0f, 0f, w, h, fill) }
     }

@@ -25,6 +25,8 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
     private var topChapter = prefs.getInt("chapter", 0).coerceIn(0, chapters.size - 1)
     private var topPlace = prefs.getInt("reached", 0)
     private var chapter = topChapter
+    /** One bit for each lost breath, two in each chapter. */
+    private var lost = 0
     private val places = chapters.map { it.bot.size }
     private var world = World(chapters[chapter].level())
     private val painter = Painter()
@@ -51,14 +53,20 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
     private var handId = -1; private var hx = 0f; private var hy = 0f; private var handTime = 0L
     private var handUsed = false
 
-    init { topPlace = topPlace.coerceIn(0, places[chapter] - 1); world.respawn(topPlace, true); painter.reset(world) }
+    init { lost = prefs.getInt("lost", 0); recall(); topPlace = topPlace.coerceIn(0, places[chapter] - 1); world.respawn(topPlace, true); painter.reset(world) }
 
     fun debugStart(ch: Int, cp: Int, demo: Boolean) {
         begin(ch, cp)
         if (demo) bot = Bot(chapters[ch].bot.drop(cp).flatten())
     }
 
-    private fun load(ch: Int, cp: Int) { chapter = ch; world = World(chapters[ch].level()); world.respawn(cp, true); painter.reset(world) }
+    private fun remember() {
+        for (i in world.lostTaken.indices) if (world.lostTaken[i]) lost = lost or (1 shl (chapter * 2 + i))
+        prefs.edit().putInt("lost", lost).apply(); painter.lights = Integer.bitCount(lost)
+    }
+    private fun recall() { for (i in world.lostTaken.indices) world.lostTaken[i] = lost shr (chapter * 2 + i) and 1 == 1; painter.lights = Integer.bitCount(lost) }
+
+    private fun load(ch: Int, cp: Int) { chapter = ch; world = World(chapters[ch].level()); recall(); world.respawn(cp, true); painter.reset(world) }
 
     private fun save(ch: Int, place: Int) {
         if (ch < topChapter || (ch == topChapter && place <= topPlace)) return
@@ -103,10 +111,10 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
         }
         if (!title) titleFade = (titleFade - dt * 0.9f).coerceAtLeast(0f)
         blackIn = (blackIn - dt * 0.8f).coerceAtLeast(0f)
-        val endFade = ((world.ended - 9f) / 3f).coerceIn(0f, 1f)
+        val endFade = ((world.ended - world.level.endLength + 4f) / 3f).coerceIn(0f, 1f)
         painter.draw(canvas, world, width, height, maxOf(blackIn, endFade), if (paused) 0.6f else 0f)
         overlay(canvas)
-        if (world.ended > 13f) {
+        if (world.ended > world.level.endLength) {
             if (chapter + 1 < chapters.size) { save(chapter + 1, 0); begin(chapter + 1, 0) } else toTitle()
             bot = null
         }
@@ -122,11 +130,13 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                 Sound.HUG, Sound.STONE -> buzz(18, 90)
                 Sound.POP, Sound.LOST -> painter.puff(ch.x + ch.facing * 0.4f, ch.y - 0.2f, 6)
                 Sound.DEATH -> buzz(260, 120)
+                Sound.TOLL -> buzz(900, 200)
                 Sound.CRUSH, Sound.CRACK -> { buzz(500, 255); painter.shake = 1f }
                 Sound.GROWL -> buzz(200, 140)
                 else -> {}
             }
         }
+        if (bot == null && Sound.LOST in world.sounds) remember()
         world.sounds.clear(); world.pitches.clear()
         audio.under = if (ch.y > world.levelAt(ch.x, ch.y) + 0.25f) 1f else 0f
         audio.bell = 0.12f + 0.25f * (ch.x / world.level.endX).coerceIn(0f, 1f)

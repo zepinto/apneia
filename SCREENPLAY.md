@@ -150,3 +150,11 @@ Twelve odd bubbles are hidden off the path. Burst one and a second of the old vi
 - Your air supply is also your key, your lever, your lamp and your bait, so every riddle asks what a breath is worth.
 - The world has one rule you trust (up is safe), and Chapter 5 takes it away.
 - The ending is something the player *does*, against everything they have learned.
+
+## As built (0.6.0): where the game differs from the text above
+
+- Riddle 7 lifts a wardrobe off a doorway instead of a table up to an attic.
+- Riddle 14: beams fall down the shaft, and dust shows which side.
+- Riddle 17: the searcher waits over the thin ice by themselves; there is no knocking.
+- Riddle 20: the last bubble is held, not breathed. The Child breathes it only when their own lungs are empty, and then the room begins again.
+- Lost breaths light a window in the ending but have no voices yet.

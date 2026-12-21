@@ -86,6 +86,13 @@ class Bot(private val steps: List<Step>) {
             listOf(Go(96f, 4f), Go(111.2f, 3f), Tap, Go(115.6f, 4.8f), Wait(0.9f), Go(111.8f, 1.1f), Breathe),
             listOf(Go(147f, 5f)))
 
+        private val pull = listOf(Hold(true), Hold(false))
+        val bell = listOf(
+            listOf(Go(2.1f, 3f), Hold(true), Hold(false), Go(3.5f, 2.3f, 20f, 0.4f), Hold(true), Go(7.6f, 15f), Go(7.6f, 18f), Go(1.4f, 29f), Go(1.4f, 32f), Go(7.6f, 44.4f), Go(12.5f, 44.6f), Hold(false), Drop,
+                Go(15.6f, 44.4f), Go(16.8f, 40.6f), Breathe),
+            listOf(Go(16.8f, 45f), Go(23f, 46.6f), Go(34.7f, 41.5f), Go(34.7f, 38.4f), Breathe),
+            listOf(Go(45.2f, 45.6f)) + pull + pull + listOf(Go(36f, 41f), Go(34.7f, 38.4f), Breathe, Wait(9f), Breathe, Go(45.2f, 45.6f), Hold(true), Go(57.9f, 49f), Hold(false)))
+
         private val pick = listOf(Hold(true), Hold(false))
         val orchard = listOf(
             listOf(Go(29f, 0.1f), Breathe),

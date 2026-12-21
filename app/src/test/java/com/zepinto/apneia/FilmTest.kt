@@ -29,7 +29,7 @@ class FilmTest {
         val bmp = Bitmap.createBitmap(1600, 720, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         var n = 0; var frame = 0; var spent = 0L
-        while (w.ended < 9f && frame < 30 * 300) {
+        while (w.ended < w.level.endLength - 3f && frame < 30 * 300) {
             repeat(4) { w.step(bot.next(w)) }
             w.sounds.clear()
             p.update(w, 1f / 30)

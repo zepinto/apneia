@@ -223,4 +223,38 @@ class RiddleTest {
     @Test fun theLastSwimNeedsTheHole() = assertTrue(ice(2, Go(96f, 4f), Go(147f, 5f)).let { it.died && it.w.ended < 0f })
 
     @Test fun waitingUnderTheThinIceKills() = assertTrue(ice(2, Go(96f, 4f), Go(111.2f, 3f), Tap, Wait(4f)).let { it.died && it.minLungs > 2f })
+
+    // ---- the Bell ----
+
+    private fun bell(cp: Int, vararg s: Step) = play(cp, s.toList(), Bell.level())
+
+    @Test fun bellCanBeFinished() {
+        val r = play(0, Bot.bell.flatten(), Bell.level())
+        assertTrue(r.toString(), r.w.ended >= 0f && (r.w.act as BellAct).given)
+        assertEquals(2, r.w.checkpoint)
+    }
+
+    @Test fun eachPartOfTheBellLeavesBreath() {
+        for (cp in 0..2) { val r = play(cp, Bot.bell[cp], Bell.level()); assertTrue("part $cp $r", (r.bot.done || r.w.ended >= 0f) && r.minLungs > 2.5f) }
+    }
+
+    private val down = listOf(Go(7.6f, 15f), Go(7.6f, 18f), Go(1.4f, 29f), Go(1.4f, 32f), Go(7.6f, 44.4f), Go(12.5f, 44.6f), Hold(false), Drop, Go(15.6f, 44.4f), Go(16.8f, 40.6f))
+
+    @Test fun theDescentNeedsBoth() {
+        assertTrue("lungs", play(0, down, Bell.level()).died)
+        assertTrue("stone", play(0, listOf(Go(2.1f, 3f), Hold(true), Hold(false)) + down, Bell.level()).died)
+        assertTrue("bubble", play(0, listOf(Go(3.5f, 2.3f, 20f, 0.4f), Hold(true)) + down, Bell.level()).let { it.died || it.bot.stuck })
+    }
+
+    @Test fun keepingTheStoneCostsTheLastMetres() {
+        val r = play(0, Bot.bell[0].filter { it != Drop }, Bell.level())
+        assertTrue("$r", r.died || r.minLungs < play(0, Bot.bell[0], Bell.level()).minLungs - 2f)
+    }
+
+    @Test fun theCatfishKeepsTheBell() = assertTrue(bell(2, Go(57.9f, 49f, 12f)).w.child.x < 57f)
+
+    @Test fun keepingTheLastBubbleEndsTheThread() {
+        val r = play(2, Bot.bell[2].dropLast(1) + Wait(30f), Bell.level())
+        assertTrue("$r", r.died && r.w.ended < 0f)
+    }
 }

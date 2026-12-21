@@ -74,9 +74,9 @@ class Current(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val vx
 class Murk(val x0: Float, val x1: Float, val density: Float)
 
 class VesselSpec(val x: Float, val y: Float, val volume: Float, val refill: Refill)
-enum class PropKind { JETTY, BOAT, GATE, SHOES, TREES, WALLS, ROOM, CHAIR, GALLERY }
+enum class PropKind { JETTY, BOAT, GATE, SHOES, TREES, WALLS, ROOM, CHAIR, GALLERY, CHURCH }
 /** What opens up in the distance when the chapter ends. */
-enum class Vista { VILLAGE, DAM, ICE, BELL }
+enum class Vista { VILLAGE, DAM, ICE, BELL, END }
 /** Something to draw; x, y, x1, y1 mean what the kind needs. */
 class Prop(val kind: PropKind, val x: Float, val y: Float, val x1: Float = x, val y1: Float = y)
 
@@ -101,6 +101,8 @@ class Level(
     /** What moves and thinks in this chapter. */
     val act: (World) -> Act = { Act(it) },
     val vista: Vista = Vista.VILLAGE,
+    /** Seconds from the end of the chapter to the next. */
+    val endLength: Float = 13f,
     /** Built things: solid, and drawn as plain silhouettes. */
     val masonry: List<Solid> = emptyList(),
 ) {

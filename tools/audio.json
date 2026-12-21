@@ -165,6 +165,21 @@
       "prompt": "Thick lake ice breaking open from below: one deep booming crack, splitting ice, water bursting, then fragments settling.",
       "seconds": 3,
       "gain": -3
+    },
+    "altar": {
+      "prompt": "A small hand-held altar bell struck once underwater: a clear bright ring that swells, shimmers and fills everything, then slowly fades.",
+      "seconds": 4,
+      "gain": -5
+    },
+    "toll": {
+      "prompt": "One single stroke of a great bronze church bell in cold open air at dawn, clear, solemn, long natural decay. One strike only.",
+      "seconds": 7,
+      "gain": -3
+    },
+    "gather": {
+      "prompt": "Thousands of small bubbles streaming together from far away and gathering under a bronze bell, rising in a warm swell. Hopeful, underwater.",
+      "seconds": 6,
+      "gain": -5
     }
   },
   "music": {
