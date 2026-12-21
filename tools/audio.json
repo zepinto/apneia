@@ -1,0 +1,92 @@
+{
+  "sfx": {
+    "under": {
+      "prompt": "Deep underwater ambience in a cold dark lake, heard from below the surface: slow low rumble of water, muffled, distant creaks of drowned wood, no bubbles, no music. Constant level, seamless.",
+      "seconds": 22,
+      "loop": true
+    },
+    "shore": {
+      "prompt": "Quiet winter dusk beside a still lake: soft cold wind through bare branches, very gentle water lapping, no birds, no voices. Constant level, seamless.",
+      "seconds": 22,
+      "loop": true
+    },
+    "hug": {
+      "prompt": "Hands closing around one large air bubble underwater: a soft round muffled bloop with a low resonant swell. Close, dry.",
+      "seconds": 1
+    },
+    "release": {
+      "prompt": "One large air bubble let go underwater, wobbling upward and away: soft gurgle rising in pitch. Close, muffled.",
+      "seconds": 1.5,
+      "gain": -3
+    },
+    "exhale": {
+      "prompt": "A child breathing out one short puff of air underwater: a small cluster of bubbles, muffled, close.",
+      "seconds": 1.1,
+      "gain": -3
+    },
+    "pop": {
+      "prompt": "A single air bubble bursting at the surface of still water: one tiny soft plip. Dry, close.",
+      "seconds": 0.5,
+      "gain": -6
+    },
+    "splash": {
+      "prompt": "A small body slipping gently through the surface of a calm lake: one short soft splash and trickle.",
+      "seconds": 1.6,
+      "gain": -3
+    },
+    "gasp": {
+      "prompt": "A child surfacing and taking one deep relieved gasp of air through the mouth after holding their breath, then one soft exhale. Realistic, close, no voice, no words.",
+      "seconds": 2.2,
+      "gain": -2
+    },
+    "stroke": {
+      "prompt": "One slow swimming stroke heard underwater: a soft muffled whoosh of water. No bubbles.",
+      "seconds": 1,
+      "gain": -9
+    },
+    "step": {
+      "prompt": "One light footstep of a small child on frosty grass: soft crisp crunch. Dry, close.",
+      "seconds": 0.5,
+      "gain": -9
+    },
+    "stone": {
+      "prompt": "Picking one stone out of a pile of stones underwater: a short muffled stony clack.",
+      "seconds": 0.7,
+      "gain": -3
+    },
+    "stone_drop": {
+      "prompt": "A heavy stone landing on a muddy lake bed underwater: one dull muffled thud.",
+      "seconds": 1,
+      "gain": -3
+    },
+    "death": {
+      "prompt": "Losing consciousness underwater: a last stream of bubbles, then a deep low tone sinking and fading into silence. Sad, soft, no scream, no voice.",
+      "seconds": 3.5
+    },
+    "lost": {
+      "prompt": "A tiny old music box playing four gentle notes, heard through water, dreamy and distant, fading away.",
+      "seconds": 4,
+      "gain": -4
+    },
+    "end": {
+      "prompt": "One huge ancient church bell struck once deep underwater: a dark, slow, resonant toll with a very long decay.",
+      "seconds": 9
+    },
+    "bell": {
+      "prompt": "A distant church bell tolling once, far away underwater, muffled, lonely, long fading resonance.",
+      "seconds": 7,
+      "gain": -8
+    },
+    "heart": {
+      "prompt": "One single human heartbeat heard from inside the body: lub-dub, deep, soft and low. Only one beat.",
+      "seconds": 0.9
+    }
+  },
+  "music": {
+    "below": {
+      "prompt": "Very sparse dark ambient drone for a melancholic black-and-white underwater game. Slow bowed low strings and distant glassy tones, long silences, no melody, no drums, no percussion, no vocals. Lonely, tender, uneasy. Constant quiet level.",
+      "seconds": 80,
+      "gain": -4
+    }
+  }
+}

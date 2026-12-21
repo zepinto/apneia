@@ -1,0 +1,45 @@
+package com.zepinto.apneia
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import com.zepinto.apneia.sim.Bot
+import com.zepinto.apneia.sim.World
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Not a check: draws stills of the bot's run so the look can be judged without a phone. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = android.app.Application::class)
+class FilmTest {
+    @Test fun film() {
+        val arg = System.getProperty("film").orEmpty()
+        assumeTrue(arg.isNotEmpty())
+        val dir = File(System.getProperty("filmDir")!!).apply { mkdirs() }
+        val w = World()
+        val p = Painter()
+        p.reset(w)
+        val bot = Bot(Bot.chapter)
+        val bmp = Bitmap.createBitmap(1600, 720, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        var n = 0; var frame = 0; var spent = 0L
+        while (w.ended < 9f && frame < 30 * 300) {
+            repeat(4) { w.step(bot.next(w)) }
+            w.sounds.clear()
+            p.update(w, 1f / 30)
+            if (frame % 135 == 20) {
+                val a = System.nanoTime()
+                p.draw(c, w, 1600, 720, 0f, 0f)
+                spent += System.nanoTime() - a
+                File(dir, "f%03d.png".format(n++)).outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            frame++
+        }
+        println("film: $n frames, ${spent / 1_000_000 / maxOf(1, n)} ms each (software)")
+    }
+}

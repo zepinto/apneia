@@ -1,0 +1,152 @@
+# APNEIA (working title)
+
+*A silent game in shades of grey. Screenplay, draft 1, for validation.*
+
+## Premise
+
+A valley was flooded to make a reservoir, with a village still in it. On a winter evening a Child finds a second pair of shoes on the shore, and a line of bubbles rising far out in the lake. The Child dives.
+
+Somebody down there is still breathing.
+
+**The secret:** every bubble the Child breathes during the game was let go by the older Sister, trapped in air inside the sunken church bell. The player spends the whole game taking her air. The last riddle is to give it back.
+
+## Look and sound
+
+- Black silhouettes in front, grey fog behind, film grain, drifting silt. No colour, ever.
+- The brightest thing on screen is always air: the surface, a bubble, the round glass of the Child's mask.
+- No text, no dialogue, no meters. Low breath shows as a slowing stroke, a dimming mask, dark closing in from the edges and a heartbeat (sound and vibration).
+- Almost no music. Water, wood, metal, and a bell far away that gets closer with each chapter.
+- Death is quick and bloodless: the mask goes dark, the body drifts, and you are back a few seconds before the mistake.
+
+## Rules of the world
+
+1. **Lungs.** About 20 seconds. The surface or any air pocket refills them.
+2. **The bubble.** Hug one and you breathe from it. Its size is exactly how much breath is left.
+3. **Breathing shrinks it. Depth squeezes it.** Swim up and it regains what the depth took, never what you breathed.
+4. **A bubble lifts.** A big one drags you upward and makes diving hard. A small one lets you sink.
+5. **Weight.** The Child can pocket one stone. Stone plus bubble makes you hover.
+6. **Water moves, and water clouds.** From the Orchard on, currents drag the Child, the silt and every loose bubble. Murky stretches shrink the world to the glow of the mask and the bubble. Both grow stronger towards the Dam.
+7. **A bubble is also a thing.** It can lift, push, turn, shine and make noise. Every use costs breath.
+
+**Controls:** left thumb swims. Right thumb holds to grab or hug, releases to let go. A quick tap breathes out one small bubble. A quick flick down drops the stone.
+
+---
+
+## CHAPTER 1: THE SHORE
+
+**EXT. RESERVOIR, DUSK.** Bare trees. Frost on the grass. Two pairs of shoes; the larger pair is already white with frost. Far out, bubbles break the surface. The Child puts on a mask too big for their face and walks in until the water closes.
+
+**Riddle 1: The boat.** The way on is a long swim under a jetty choked with nets. Halfway, an overturned rowing boat. Its hull is full of air.
+*Learned: air hides under things.*
+
+**Riddle 2: The teacher.** A tunnel of roots, far too long for one breath. A tiny water spider carries a bead of air down to its web, again and again. Beside it, a sunken bucket, mouth down, silver inside. Tip the bucket and hug the bubble that rolls out.
+*Learned: air can be carried. The spider in this game is a friend.*
+
+**Riddle 3: The low gate.** An iron gate with a gap at the bottom. The bubble holds the Child up against the bars. Without it, the passage beyond is too long. Pocket a stone, sink, and slide under with the bubble in your arms.
+*Learned: weight against lift.*
+
+**Closing image:** the lake bed drops away. Below, rooftops.
+
+---
+
+## CHAPTER 2: THE ORCHARD
+
+**EXT. DROWNED TERRACES.** Dead fruit trees in rows. Pale apples hang *upward* on their stems, pulling at the branches. A scarecrow waves in the current.
+
+**Riddle 4: The apples.** A cellar door lies flat, too heavy to lift. Free the apples one by one; each floats up into a net tied to the door ring. The last apple opens it, and the net carries off the branch you were holding on to.
+
+**Enter THE CATFISH.** One of the trees moves. It is a whisker. A wels catfish as long as a bus, old and blind. It hears bubbles burst.
+
+**Riddle 5: Hold your breath.** It rests across the path. Carrying a bubble is silent; breathing out is not. Let the big bubble go, swim past its mouth on your lungs alone, and reach the air in a hollow trunk.
+
+**Riddle 6: The dinner bell.** A stone wall blocks the terraces. Tap a small bubble so that it bursts against the wall. The Catfish charges and breaks it open. Be somewhere else.
+*Learned: the monster is also a tool.*
+
+---
+
+## CHAPTER 3: THE VILLAGE
+
+**INT./EXT. DROWNED STREETS.** Laundry still on a line. Doors that open slowly. Air lies trapped under the ceilings, so each house is a lung, and each can be used up.
+
+**Riddle 7: The upside-down room.** The stairs have fallen. Drop bubbles under an upturned dining table; it rises to the ceiling and becomes a raft in the air pocket. Climb on it to reach the attic.
+
+**Riddle 8: The silver mirror.** A corridor of eels that shrink from light. One shaft of moonlight falls through a broken roof. A bubble's skin shines like a mirror: hold it in the beam and tilt it to sweep the light down the corridor. It shrinks as you breathe, and so does the light.
+
+**Riddle 9: The harmonium.** In the school, a harmonium with five pipes. A bubble under a pipe sounds its note and shakes silt from one drawing on the wall. The distant bell has been ringing the same five notes since Chapter 1. Play them and the blackboard slides aside.
+*Playable without sound: the drawings show the order as well.*
+
+**Riddle 10: Two of you.** A window shows the Child's reflection. When the Child turns, it turns late. It is not a reflection: it is somebody with longer hair. She points down, and is gone.
+
+---
+
+## CHAPTER 4: THE DAM
+
+**INT. CONCRETE GALLERIES.** Straight lines for the first time. Currents you cannot out-swim. A hum in the walls.
+
+**Riddle 11: Reading the current.** The water is clear and the pull invisible. Tap out small bubbles and watch where they go: they draw the safe path past the intakes.
+
+**Riddle 12: The turbine.** Blades turn across the only passage. Send the scarecrow, carried here by the current, into them. The blades jam for as long as its pole holds. It cracks, then cracks again.
+
+**Riddle 13: The diver.** A helmet diver in a canvas suit stands chained to a sluice gate, long empty. Feed it your bubbles through the torn air hose. The suit swells, straightens, and slowly *stands up*, dragging the gate open. You have given it everything: the swim through is on your lungs alone. Behind you, the suit raises a hand. Perhaps it is only the air.
+
+**Riddle 14: The shaft.** The gate floods a dry shaft and the Child rides the rising water, dodging beams. The surface is up there. Light. Air. The Child reaches for it.
+
+It is solid.
+
+---
+
+## CHAPTER 5: THE ICE
+
+**EXT. UNDER THE FROZEN LAKE, NIGHT.** While we were below, the lake froze. The one rule the player trusted, *go up to breathe*, is gone. White above, black below. Bubbles slide along the ice like mercury.
+
+**Riddle 15: Upside down.** Hug a bubble big enough and it pins your feet to the underside of the ice. The world turns over and the Child walks. Ridges become walls, hollows become pits. As you breathe, your grip on the ceiling weakens.
+
+**Riddle 16: Mercury.** Small bubbles lie scattered, none enough to live on. Scrape channels in the ice so that they run together into one.
+
+**Riddle 17: Footsteps.** Someone walks on the ice above, carrying a lantern. Its light shows the thin places. They are searching. Knock, and they stop. They kneel. They cannot hear where you are, but the Catfish can. Lure it up beneath the thinnest ice: the impact cracks it and gives you one breath of real air before the hole seals. The lantern lies on the ice, abandoned.
+
+**Closing image:** through the ice, the line of bubbles again. Weaker. Long gaps between them.
+
+---
+
+## CHAPTER 6: THE BELL
+
+**INT. DROWNED CHURCH.** The deepest place. Bubbles here are squeezed to beads. The tower has fallen, and the great bell lies mouth down in the nave. A thread of bubbles leaks from a crack in it.
+
+**Riddle 18: The long descent.** No air on the way down. Take the largest bubble in the game and dive the length of the tower. Depth crushes it as you breathe it. Sink fast with stones and arrive with almost nothing, or go slowly and never arrive. The way through: ledges where dropping the stone at the right moment saves the last metres.
+
+**Riddle 19: The Catfish, last time.** It is coiled around the bell. It has not been hunting; it has been listening to the only breathing in the lake. Free the clapper of the small altar bell and ring it. The sound fills everything. The Catfish, overwhelmed, uncoils and goes, passing close enough to touch, and does no harm.
+
+**Riddle 20: The gift.** Look through the crack: the Sister, eyes closed, water at her chin. The mask, the shoes, the bubbles all fall into place. The Child holds one last bubble. The dark closes in and the heartbeat slows. Every habit the game has taught says *breathe it*.
+
+Breathe it, and the thread of bubbles stops. The room begins again.
+
+**Let it go under the bell.** It rolls up inside, silver. The Child's mask goes dark.
+
+Black. Silence. The player believes they have lost.
+
+Then a breath, not the Child's. A hand reaches out from under the bell and pulls the Child in.
+
+**ENDING.** All the bubbles the player ever let go come down the nave, impossibly, the wrong way, and gather under the bronze. The bell stirs. It lifts. Two figures hold its rim as it climbs past the tower, the roofs, the orchard, the boat.
+
+**EXT. THE LAKE, DAWN.** Seen from far above: a white, perfect sheet of ice. The bell strikes from below, one clear note. The ice breaks into a black circle.
+
+Nothing moves.
+
+Then, in the cold air over the hole, a small cloud of breath.
+
+And a second one.
+
+*Cut to black.*
+
+---
+
+## Hidden thread: the twelve breaths
+
+Twelve odd bubbles are hidden off the path. Burst one and a second of the old village escapes: a laugh, a dog, a kettle, a name being called. Each lights one window in the village. Find all twelve and, as the bell rises at the end, the village below is lit.
+
+## Why it is not simply Limbo in water
+
+- Your air supply is also your key, your lever, your lamp and your bait, so every riddle asks what a breath is worth.
+- The world has one rule you trust (up is safe), and Chapter 5 takes it away.
+- The ending is something the player *does*, against everything they have learned.
