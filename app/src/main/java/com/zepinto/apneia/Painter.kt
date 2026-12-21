@@ -18,6 +18,8 @@ import com.zepinto.apneia.sim.Catfish
 import com.zepinto.apneia.sim.Orchard
 import com.zepinto.apneia.sim.Dam
 import com.zepinto.apneia.sim.DamAct
+import com.zepinto.apneia.sim.Ice
+import com.zepinto.apneia.sim.IceAct
 import com.zepinto.apneia.sim.OrchardAct
 import com.zepinto.apneia.sim.Profile
 import com.zepinto.apneia.sim.PropKind
@@ -230,6 +232,7 @@ class Painter {
         val speed = hypot(ch.vx, ch.vy)
         val target = when {
             ch.onLand -> -1.57f
+            ch.grip -> 1.57f
             speed > 0.35f && alive -> atan2(ch.vy, ch.vx)
             !alive -> 0.6f
             else -> -1.57f + ch.facing * 0.35f
@@ -237,7 +240,7 @@ class Painter {
         var d = target - pose.ang
         while (d > PI) d -= (2 * PI).toFloat()
         while (d < -PI) d += (2 * PI).toFloat()
-        pose.ang += d * (1 - exp(-dt * (if (speed > 0.35f || ch.onLand) 6f else 1.8f)))
+        pose.ang += d * (1 - exp(-dt * (if (speed > 0.35f || ch.onLand || ch.grip) 6f else 1.8f)))
         pose.kick += dt * (if (!alive) 0.3f else 1.6f + speed * 3.4f)
     }
 
@@ -269,6 +272,8 @@ class Painter {
         // Rather water above than black ground below.
         var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) (if (ice) 3f else 6f) else 0f)
         if (ending < 0f && ch.y > 0f) wantY = minOf(wantY, maxOf(world.level.ground.at(camX), ch.y + 0.4f) + 1.9f - viewH / 2)
+        // Room for whoever walks above.
+        if (ending < 0f && world.act is IceAct && ch.x > 94f && ch.x < 119f) wantY -= 1.3f
         camY += (wantY - camY) * k
 
         val speed = hypot(ch.vx, ch.vy)
@@ -324,6 +329,7 @@ class Painter {
             while (x < right + 0.6f) { val u = x - camX * 0.85f; path.lineTo(x, -1.3f - sin(u * 0.23f) * 0.6f - sin(u * 0.61f + 1f) * 0.25f); x += 0.6f }
             path.lineTo(right, 0.1f); path.close(); c.drawPath(path, fill)
         }
+        if (world.act is IceAct && top < 0f) { fill.color = grey(4, 0.72f); c.drawRect(left, top, right, 0.1f, fill) }
         if (bottom <= 0f) return
         c.drawRect(left, maxOf(0f, top), right, bottom, water)
         c.save()
@@ -331,7 +337,7 @@ class Painter {
         val floor = world.level.ground.at(camX).coerceAtMost(26f)
         for ((i, l) in back.withIndex()) {
             drawLayer(c, l, floor, 0f, 1f - 0.85f * (world.ended / 4f).coerceIn(0f, 1f))
-            if (i == 1) when (world.level.vista) { Vista.DAM -> damFar(c, world); Vista.VILLAGE -> village(c, world); else -> {} }
+            if (i == 1) when (world.level.vista) { Vista.DAM -> damFar(c, world); Vista.VILLAGE -> village(c, world); Vista.BELL -> bellFar(c, world); else -> {} }
             fill.color = grey(120, 0.05f); c.drawRect(left, maxOf(0f, top), right, bottom, fill)
         }
         // Light falling from the surface.
@@ -384,7 +390,7 @@ class Painter {
 
     private fun terrain(c: Canvas, world: World) {
         fill.color = black
-        for (k in masonry) if (k.x1 > left - 1f && k.x0 < right + 1f) c.drawPath(k.path, fill)
+        if (world.act is IceAct) iceSheet(c, world, world.act as IceAct) else for (k in masonry) if (k.x1 > left - 1f && k.x0 < right + 1f) c.drawPath(k.path, fill)
         for (k in chunks) if (k.x1 > left - 1f && k.x0 < right + 1f) c.drawPath(k.path, fill)
         path.rewind()
         for (b in blades) {
@@ -402,7 +408,7 @@ class Painter {
     }
 
     private fun surface(c: Canvas, world: World, open: Boolean) {
-        if (top < 0.5f && bottom > -0.5f) {
+        if (top < 0.5f && bottom > -0.5f && world.act !is IceAct) {
             path.rewind()
             var x = left - 0.3f; var first = true
             while (x < right + 0.3f) {
@@ -502,6 +508,7 @@ class Painter {
             if (v.refill == Refill.SPIDER) spider(c, world, v.x, y, v.fill)
         }
         (world.act as? VillageAct)?.let { village3(c, world, it) }
+        (world.act as? IceAct)?.let { underIce(c, it) }
         (world.act as? DamAct)?.let { dam(c, world, it); iceLid(c, world, it) }
         (world.act as? OrchardAct)?.let { orchard(c, world, it) }
         for ((i, p) in lv.lost.withIndex()) if (!world.lostTaken[i]) {
@@ -606,11 +613,12 @@ class Painter {
     /** A child, swimming or walking. long: the Sister's hair. */
     private fun figure(c: Canvas, ch: com.zepinto.apneia.sim.Child, pose: Pose, light: Float, ink: Int, long: Boolean) {
         val ang = pose.ang; val kick = pose.kick; val scarfX = pose.scarfX; val scarfY = pose.scarfY
+        val walk = ch.onLand || ch.grip
         val dx = cos(ang); val dy = sin(ang)
-        val side = if (abs(dx) > 0.12f) (if (dx > 0) 1f else -1f) else ch.facing
+        val side = if (abs(dx) > 0.12f) (if (dx > 0) 1f else -1f) else if (ch.grip) -ch.facing else ch.facing
         // Belly direction, always the lower side when swimming, the front when upright.
         val bx = -dy * side; val by = dx * side
-        val ox = ch.x; val oy = ch.y + if (ch.onLand) -0.28f else 0f
+        val ox = ch.x; val oy = ch.y + if (ch.grip) 0.24f else if (walk) -0.28f else 0f
         fun X(f: Float, s: Float) = ox + dx * f + bx * s
         fun Y(f: Float, s: Float) = oy + dy * f + by * s
         ch.hug?.let { halo(c, it.x, it.y, 3.4f, 0.4f); bubble(c, it, 1f) }
@@ -622,7 +630,7 @@ class Painter {
         if (!pose.scarfReady) { for (i in scarfX.indices) { scarfX[i] = nx; scarfY[i] = ny + i * 0.1f }; pose.scarfReady = true }
         scarfX[0] = nx; scarfY[0] = ny
         for (i in 1 until scarfX.size) {
-            scarfX[i] += sin(t * 2.4f + i * 0.8f) * 0.0025f - ch.facing * 0.0015f; scarfY[i] += if (ch.onLand) 0.03f else 0.002f
+            scarfX[i] += sin(t * 2.4f + i * 0.8f) * 0.0025f - ch.facing * 0.0015f; scarfY[i] += if (walk) 0.03f else 0.002f
             val ex = scarfX[i] - scarfX[i - 1]; val ey = scarfY[i] - scarfY[i - 1]; val e = hypot(ex, ey)
             if (e > 0.1f) { scarfX[i] = scarfX[i - 1] + ex / e * 0.1f; scarfY[i] = scarfY[i - 1] + ey / e * 0.1f }
         }
@@ -632,16 +640,16 @@ class Painter {
 
         // Legs
         for (leg in 0..1) {
-            val p = kick * (if (ch.onLand) 1.5f else 1.9f) + leg * PI.toFloat()
+            val p = kick * (if (walk) 1.5f else 1.9f) + leg * PI.toFloat()
             val moving = hypot(ch.vx, ch.vy)
-            val amp = if (ch.onLand) minOf(0.5f, moving * 0.4f) else 0.3f
-            val a = sin(p) * amp + if (ch.onLand) 0f else 0.1f
+            val amp = if (walk) minOf(0.5f, moving * 0.4f) else 0.3f
+            val a = sin(p) * amp + if (walk) 0f else 0.1f
             val kneeF = -0.2f - cos(a) * 0.25f; val kneeS = sin(a) * 0.25f
-            val b = a - (0.25f + 0.35f * maxOf(0f, sin(p - 1.1f))) * (if (ch.onLand) minOf(1f, moving) else 1f)
+            val b = a - (0.25f + 0.35f * maxOf(0f, sin(p - 1.1f))) * (if (walk) minOf(1f, moving) else 1f)
             val footF = kneeF - cos(b) * 0.25f; val footS = kneeS + sin(b) * 0.25f
             line.strokeWidth = 0.115f; c.drawLine(X(-0.17f, 0f), Y(-0.17f, 0f), X(kneeF, kneeS), Y(kneeF, kneeS), line)
             line.strokeWidth = 0.085f; c.drawLine(X(kneeF, kneeS), Y(kneeF, kneeS), X(footF, footS), Y(footF, footS), line)
-            val tf = if (ch.onLand) 0.02f else -0.13f; val ts = if (ch.onLand) 0.11f else -0.03f
+            val tf = if (walk) 0.02f else -0.13f; val ts = if (walk) 0.11f else -0.03f
             line.strokeWidth = 0.07f; c.drawLine(X(footF, footS), Y(footF, footS), X(footF + tf, footS + ts), Y(footF + tf, footS + ts), line)
         }
         // Coat
@@ -662,10 +670,10 @@ class Painter {
                 c.drawLine(sx, sy, ex, ey, line); line.strokeWidth = 0.07f; c.drawLine(ex, ey, hx, hy, line)
             } else {
                 val moving = hypot(ch.vx, ch.vy)
-                val a = if (ch.onLand) PI.toFloat() + sin(kick * 1.5f + arm * PI.toFloat()) * minOf(0.5f, moving * 0.3f)
+                val a = if (walk) PI.toFloat() + sin(kick * 1.5f + arm * PI.toFloat()) * minOf(0.5f, moving * 0.3f)
                     else 1.5f + cos(kick * 0.75f + arm * 0.5f) * (if (moving > 0.4f) 1.15f else 0.4f)
                 val ef = 0.22f + cos(a) * 0.2f; val es = 0.02f + sin(a) * 0.2f
-                val b = a - (if (ch.onLand) 0.25f else 0.5f)
+                val b = a - (if (walk) 0.25f else 0.5f)
                 c.drawLine(sx, sy, X(ef, es), Y(ef, es), line)
                 line.strokeWidth = 0.07f
                 c.drawLine(X(ef, es), Y(ef, es), X(ef + cos(b) * 0.2f, es + sin(b) * 0.2f), Y(ef + cos(b) * 0.2f, es + sin(b) * 0.2f), line)
@@ -683,7 +691,7 @@ class Painter {
             c.drawPath(path, line)
         } else for (i in 0..3) { val a = i * 0.16f - 0.24f; val s = sin(t * 2f + i) * 0.03f
             c.drawLine(hx - bx * 0.1f, hy - by * 0.1f, hx + dx * a - bx * (0.24f + s), hy + dy * a - by * (0.24f + s), line) }
-        val mf = if (ch.onLand || abs(dy) > 0.9f) 0.02f else 0.09f; val ms = 0.1f
+        val mf = if (walk || abs(dy) > 0.9f) 0.02f else 0.09f; val ms = 0.1f
         val mx = hx + dx * mf + bx * ms; val my = hy + dy * mf + by * ms
         halo(c, mx, my, 0.5f, 0.75f * light)
         c.save(); c.rotate(Math.toDegrees(atan2(dy, dx).toDouble()).toFloat(), mx, my)
@@ -862,6 +870,99 @@ class Painter {
         line.color = grey(60, 0.5f); line.strokeWidth = 0.07f
         for (i in 0..7) c.drawLine(x - i * 0.35f, 4f + i * 5f, x + 60f, 4f + i * 5f, line)
     }
+
+    // ---- the Ice ----
+
+    private fun underIce(c: Canvas, a: IceAct) {
+        // Light comes down through the sheet, most of all where it is thin.
+        var i = Math.floor((left - 3f) / 2.6).toInt()
+        while (i * 2.6f < right + 3f) { val x = i * 2.6f; halo(c, x, Ice.at(x) + 0.2f, 3f, 0.24f); i++ }
+        val m = (Ice.HOLE_X0 + Ice.HOLE_X1) / 2
+        halo(c, m, 1.7f, 4.5f, 0.4f + 0.1f * sin(t * 1.3f)); halo(c, m, 2f, 2.4f, 0.3f)
+        if (!a.broken) halo(c, a.walkerX, Ice.at(a.walkerX) + 0.1f, 3.2f, 0.75f)
+        catfish(c, a.cat)
+    }
+
+    private fun iceSheet(c: Canvas, world: World, a: IceAct) {
+        val x0 = Ice.HOLE_X0; val x1 = Ice.HOLE_X1
+        for (k in masonry) if (k.x1 > left - 1f && k.x0 < right + 1f) {
+            c.save(); c.clipPath(k.path)
+            fill.color = grey(150); c.drawRect(left - 1f, Ice.TOP, right + 1f, 6f, fill)
+            for ((wd, al) in SHEEN) { line.color = grey(250, al); line.strokeWidth = wd; c.drawPath(k.path, line) }
+            line.color = grey(70, 0.45f); line.strokeWidth = 0.025f
+            var i = Math.floor(left / 1.7).toInt()
+            while (i * 1.7f < right + 1f) {
+                val x = i * 1.7f + hash(i, 1); val y = Ice.TOP + hash(i, 2) * 1.6f; val l = 0.5f + hash(i, 3) * 1.6f
+                c.drawLine(x, y, x + (hash(i, 4) - 0.5f) * 2.4f, y + l, line); c.drawLine(x, y + l * 0.4f, x + 0.5f, y + l * 0.55f, line); i++
+            }
+            c.restore()
+            line.color = grey(255, 0.95f); line.strokeWidth = 0.05f; c.drawPath(k.path, line)
+        }
+        // The thin place, whole or broken.
+        if (right > x0 - 1f && left < x1 + 1f) {
+            if (a.hole < 0f) {
+                fill.color = grey(if (a.broken) 205 else 232); c.drawRect(x0, Ice.TOP, x1, 1.6f, fill)
+                line.color = grey(90, 0.6f); line.strokeWidth = 0.03f
+                for (i in 0..7) { val g = i * 0.785f + 0.3f; val l = 0.7f + hash(i, 9); c.drawLine(x0 + 2f, 0.5f, x0 + 2f + cos(g) * l * 1.2f, 0.5f + sin(g) * l * 0.8f, line) }
+            } else {
+                fill.color = grey(225, 0.3f); c.drawRect(x0, Ice.TOP, x1, Ice.HOLE_LEVEL, fill)
+                fill.color = grey(245)
+                for (i in 0..5) {
+                    val x = x0 + 0.4f + i * 0.62f; val y = Ice.HOLE_LEVEL + sin(t * 1.7f + i * 1.9f) * 0.08f; val s = 0.22f + hash(i, 5) * 0.2f; val e = sin(t + i) * 0.1f
+                    path.rewind(); path.moveTo(x - s, y - 0.05f - e); path.lineTo(x + s * 0.7f, y - 0.12f + e); path.lineTo(x + s, y + 0.08f + e); path.lineTo(x - s * 0.6f, y + 0.14f - e); path.close(); c.drawPath(path, fill)
+                }
+            }
+        }
+        // Teeth of ice, each holding back a bead of air.
+        for ((i, x) in Ice.teeth.withIndex()) if (!a.scraped[i] && x > left - 1f && x < right + 1f) {
+            val y = Ice.at(x)
+            path.rewind(); path.moveTo(x - 0.34f, y - 0.2f); path.lineTo(x - 0.13f, y + 0.45f); path.lineTo(x, y + 0.72f); path.lineTo(x + 0.13f, y + 0.45f); path.lineTo(x + 0.34f, y - 0.2f); path.close()
+            fill.color = grey(238); c.drawPath(path, fill)
+            line.color = grey(80, 0.5f); line.strokeWidth = 0.025f; c.drawLine(x + 0.03f, y, x, y + 0.5f, line)
+        }
+        if (top < Ice.TOP) walker(c, a)
+        fill.color = black
+    }
+
+    /** Somebody on the ice, searching with a lantern. */
+    private fun walker(c: Canvas, a: IceAct) {
+        val g = Ice.TOP
+        if (a.broken) {
+            val x = Ice.HOLE_X1 + 1.6f
+            halo(c, x, g - 0.25f, 2.4f, 0.7f); lantern(c, x, g - 0.5f); return
+        }
+        val x = a.walkerX; if (x < left - 4f || x > right + 4f) return
+        val f = if (a.walkerV < -0.1f) -1f else 1f; val k = a.kneel * 0.55f
+        val step = sin(x * 3.6f) * minOf(1f, abs(a.walkerV)) * 0.32f
+        val hip = g - 0.85f + k
+        halo(c, x + f * 0.6f, g - 0.75f + k * 0.6f, 3.4f, 0.8f)
+        line.color = black; line.strokeWidth = 0.17f
+        c.drawLine(x, hip, x + step, g - 0.05f, line); c.drawLine(x, hip, x - step - f * k * 0.7f, g - 0.05f, line)
+        path.rewind(); path.moveTo(x - 0.32f, hip + 0.2f); path.lineTo(x - 0.17f, hip - 0.72f); path.lineTo(x + 0.17f, hip - 0.72f); path.lineTo(x + 0.32f, hip + 0.2f); path.close()
+        fill.color = black; c.drawPath(path, fill); c.drawCircle(x + f * 0.05f + f * k * 0.2f, hip - 0.9f, 0.2f, fill); c.drawRect(x - 0.24f + f * k * 0.2f, hip - 1.04f, x + 0.28f + f * k * 0.2f, hip - 0.97f, fill)
+        line.strokeWidth = 0.1f; c.drawLine(x, hip - 0.6f, x + f * 0.6f, hip - 0.35f, line)
+        lantern(c, x + f * 0.6f, hip - 0.3f)
+    }
+
+    private fun lantern(c: Canvas, x: Float, y: Float) {
+        fill.color = grey(255); c.drawRect(x - 0.1f, y + 0.12f, x + 0.1f, y + 0.4f, fill)
+        line.color = black; line.strokeWidth = 0.04f; c.drawRect(x - 0.12f, y + 0.1f, x + 0.12f, y + 0.42f, line); c.drawArc(x - 0.1f, y - 0.04f, x + 0.1f, y + 0.22f, 180f, 180f, false, line)
+    }
+
+    /** The church, far down. */
+    private fun bellFar(c: Canvas, world: World) {
+        val e = world.level.endX
+        if (right < e - 4f) return
+        val x = e + 15f + (camX - e) * 0.15f
+        halo(c, x, 15f, 16f, 0.4f)
+        fill.color = grey(7, 0.85f)
+        path.rewind(); path.moveTo(x - 2f, 60f); path.lineTo(x - 1.7f, 13f); path.lineTo(x - 2.1f, 13f); path.lineTo(x, 6.5f); path.lineTo(x + 2.1f, 13f); path.lineTo(x + 1.7f, 13f); path.lineTo(x + 2f, 19f)
+        path.lineTo(x + 7f, 16.5f); path.lineTo(x + 13f, 20f); path.lineTo(x + 13f, 60f); path.close(); c.drawPath(path, fill)
+        line.color = grey(7, 0.85f); line.strokeWidth = 0.14f; c.drawLine(x, 5f, x, 7f, line); c.drawLine(x - 0.45f, 5.6f, x + 0.45f, 5.6f, line)
+        fill.color = grey(225, 0.4f); c.drawRect(x - 0.6f, 14.6f, x + 0.6f, 16.6f, fill); c.drawCircle(x, 14.6f, 0.6f, fill)
+    }
+
+    private val SHEEN = arrayOf(1.9f to 0.14f, 1.1f to 0.2f, 0.5f to 0.35f)
 
     // ---- the Dam ----
 

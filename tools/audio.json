@@ -155,6 +155,16 @@
       "prompt": "A hand knocking once on thick lake ice from below, a dull thud and a long eerie ringing of the frozen lake.",
       "seconds": 3.5,
       "gain": -4
+    },
+    "scrape": {
+      "prompt": "A hand breaking a small icicle off the underside of lake ice, one crisp muffled snap with a tiny glassy scrape, underwater.",
+      "seconds": 0.9,
+      "gain": -6
+    },
+    "crack": {
+      "prompt": "Thick lake ice breaking open from below: one deep booming crack, splitting ice, water bursting, then fragments settling.",
+      "seconds": 3,
+      "gain": -3
     }
   },
   "music": {

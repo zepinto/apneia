@@ -122,7 +122,7 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                 Sound.HUG, Sound.STONE -> buzz(18, 90)
                 Sound.POP, Sound.LOST -> painter.puff(ch.x + ch.facing * 0.4f, ch.y - 0.2f, 6)
                 Sound.DEATH -> buzz(260, 120)
-                Sound.CRUSH -> { buzz(500, 255); painter.shake = 1f }
+                Sound.CRUSH, Sound.CRACK -> { buzz(500, 255); painter.shake = 1f }
                 Sound.GROWL -> buzz(200, 140)
                 else -> {}
             }

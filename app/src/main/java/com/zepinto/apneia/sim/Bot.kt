@@ -78,6 +78,14 @@ class Bot(private val steps: List<Step>) {
             feed + listOf(Go(65.5f, 8.5f), Go(63f, 6.8f), Breathe, Wait(1f)) + feed + listOf(Wait(2.5f), Go(86f, 11f), Go(90f, 12.2f), Go(99f, 19.5f), Go(102f, 19.5f), Go(104f, 17.8f)),
             listOf(Ride(106.3f, 9f), Ride(101.7f, 11.5f), Ride(106.3f, 6f), Ride(101.7f, 5f), Ride(106.3f, 12f)))
 
+        private fun tooth(x: Float) = listOf(Go(x, Ice.at(x) + 1.05f), Hold(true), Hold(false))
+        val ice = listOf(
+            listOf(Go(9f, 9.6f), Hold(true), Go(38f, 2.2f, 60f, 0.9f), Hold(false), Go(41.6f, 1.5f), Breathe),
+            listOf(Go(43.4f, 5.3f)) + tooth(47f) + tooth(50f) + tooth(53f) + listOf(Go(43.6f, 5.4f), Go(41.6f, 1.5f), Breathe, Go(43.4f, 5.3f), Go(57f, 3.4f)) + tooth(61f) + tooth(64f) +
+                listOf(Go(57.4f, 2.4f), Hold(true), Wait(2f), Go(89.4f, 4f, 60f, 0.9f), Hold(false), Go(92.7f, 2.7f), Breathe),
+            listOf(Go(96f, 4f), Go(111.2f, 3f), Tap, Go(115.6f, 4.8f), Wait(0.9f), Go(111.8f, 1.1f), Breathe),
+            listOf(Go(147f, 5f)))
+
         private val pick = listOf(Hold(true), Hold(false))
         val orchard = listOf(
             listOf(Go(29f, 0.1f), Breathe),

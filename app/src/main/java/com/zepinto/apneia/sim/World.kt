@@ -9,7 +9,7 @@ import kotlin.math.hypot
 class Input(var mx: Float = 0f, var my: Float = 0f, var hold: Boolean = false, var aimX: Float = 0f,
     var aimY: Float = 0f, var tap: Boolean = false, var drop: Boolean = false)
 
-enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH, PIPE, CHIME, WRONG, HISS, WHISPER, GRIND, SPLINTER, SWELL, SLUICE, ICE }
+enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH, PIPE, CHIME, WRONG, HISS, WHISPER, GRIND, SPLINTER, SWELL, SLUICE, ICE, SCRAPE, CRACK }
 
 /** air is counted in seconds of breath at the surface; depth squeezes it into volume(). */
 class Bubble(var x: Float, var y: Float, var air: Float) {
@@ -32,6 +32,8 @@ class Child {
     var facing = 1f
     var onLand = false
     var breathing = false
+    /** Walking upside down under the ice. */
+    var grip = false
 }
 
 class World(val level: Level = Shore.level()) {
@@ -43,6 +45,8 @@ class World(val level: Level = Shore.level()) {
         const val DRAG = 4.2f
         const val STONE_WEIGHT = 6.5f
         const val REACH = 1f
+        /** Volume of a bubble that still holds the feet to the ice. */
+        const val GRIP = 5f
         fun pressure(y: Float) = 1f + maxOf(0f, y) / 10f
         /** Above about ten seconds of breath a bubble pulls up harder than the Child can swim down. */
         fun lift(volume: Float) = 10.1f * (1f - exp(-volume / 7.4f))
@@ -71,6 +75,7 @@ class World(val level: Level = Shore.level()) {
     private val c = FloatArray(4)
     /** Standing still on the ground. */
     private var steady = false
+    private var pace = 0f
 
     val act = level.act(this)
     private var fresh = true
@@ -170,6 +175,7 @@ class World(val level: Level = Shore.level()) {
     /** What the hold can reach now: 1 bubble, 2 vessel, 3 stone, 4 something of the chapter, 0 nothing. */
     fun reachable(): Int {
         val ch = child
+        if (act.urgent()) return 4
         if (bubbles.any { near(it) }) return 1
         if (vessels.any { it.fill >= 1f && hypot(it.x - ch.x, it.y - 0.4f - ch.y) < REACH + 0.3f }) return 2
         if (!ch.stone && (level.piles.any { hypot(it - ch.x, level.ground.at(it) - 0.3f - ch.y) < REACH + 0.4f } ||
@@ -221,6 +227,17 @@ class World(val level: Level = Shore.level()) {
         }
         if (s < -0.12f) { ch.vy += 12f * DT; ch.vx += mx * 2f * DT; return }
         val hug = ch.hug
+        ch.grip = act.upsideDown && hug != null && c[3] > 0.5f && hug.volume() > GRIP
+        if (ch.grip) {
+            // Pinned by the bubble: no current can take the Child, and slopes do not matter.
+            pace += (mx * 1.8f - pace) * DT * 9f
+            val nx = c[2]; val ny = c[3]
+            ch.vx = pace * ny - nx * 0.6f; ch.vy = -pace * nx - ny * 0.6f
+            strokeT += abs(pace) * DT
+            if (strokeT > 0.75f) { strokeT = 0f; sounds += Sound.STEP }
+            return
+        }
+        pace = ch.vx
         val clog = if (level.inSlow(ch.x, ch.y)) 0.5f else 1f
         val thrust = (if (hug != null) HUG_THRUST else THRUST) * clog
         var ax = mx * thrust

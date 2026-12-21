@@ -196,4 +196,31 @@ class RiddleTest {
     @Test fun theGateHoldsOnOneBubble() = assertTrue(play(2, Bot.dam[2].take(4) + Go(86f, 11f) + Go(92f, 13f, 5f), Dam.level()).let { it.w.child.x < 87f })
 
     @Test fun theBeamsHitWhoeverWaits() = assertTrue(dam(3, Ride(106.3f, 40f)).died && dam(3, Ride(101.7f, 40f)).died && dam(3, Ride(104f, 40f)).died)
+
+    // ---- the Ice ----
+
+    private fun ice(cp: Int, vararg s: Step) = play(cp, s.toList(), Ice.level())
+
+    @Test fun iceCanBeFinished() {
+        val r = play(0, Bot.ice.flatten(), Ice.level())
+        assertTrue(r.toString(), r.w.ended >= 0f)
+        assertEquals(3, r.w.checkpoint)
+    }
+
+    @Test fun eachPartOfTheIceLeavesBreath() {
+        for (cp in 0..3) { val r = play(cp, Bot.ice[cp], Ice.level()); assertTrue("part $cp $r", (r.bot.done || r.w.ended >= 0f) && r.minLungs > 2.5f) }
+    }
+
+    @Test fun theCurrentUnderTheIceCannotBeSwum() {
+        for (y in listOf(2.6f, 6f, 9.5f)) { val r = ice(0, Go(14f, y), Go(37f, y, 14f)); assertTrue("$r", r.w.child.x < 24f) }
+    }
+
+    @Test fun oneBeadDoesNotCarryPastTheSecondCurrent() {
+        val r = ice(1, Go(43.4f, 5.3f), Go(61f, 3.2f), Hold(true), Hold(false), Hold(true), Go(89.4f, 4f, 40f, 0.9f))
+        assertTrue("$r", r.died || r.bot.stuck)
+    }
+
+    @Test fun theLastSwimNeedsTheHole() = assertTrue(ice(2, Go(96f, 4f), Go(147f, 5f)).let { it.died && it.w.ended < 0f })
+
+    @Test fun waitingUnderTheThinIceKills() = assertTrue(ice(2, Go(96f, 4f), Go(111.2f, 3f), Tap, Wait(4f)).let { it.died && it.minLungs > 2f })
 }

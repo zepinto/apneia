@@ -9,6 +9,10 @@ open class Act(protected val w: World) {
     open fun step() {}
     /** Is there something here for the hand? */
     open fun reach() = false
+    /** What this chapter offers here comes before bubbles and stones. */
+    open fun urgent() = false
+    /** Can a big bubble hold the Child's feet to the roof? */
+    open val upsideDown get() = false
     open fun grab() {}
     open fun letGo() {}
     open val holding get() = false
