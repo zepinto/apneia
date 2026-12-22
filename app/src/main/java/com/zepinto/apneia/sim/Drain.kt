@@ -28,7 +28,7 @@ object Drain {
         props = listOf(Prop(PropKind.TREES, 127f, 0f, 143f)),
         lost = listOf(floatArrayOf(-2.6f, 7.6f), floatArrayOf(82.5f, 6.8f)),
         endX = 400f, act = { DrainAct(it) }, vista = Vista.DAWN, endLength = 26f,
-        masonry = listOf(box(-20f, -12f, -4f, 14f), box(-4.1f, -12f, 22f, 0.4f), box(21.9f, -12f, 50.6f, 7.1f), box(WALL_X, -12f, WALL_X + 1.6f, 4.6f)))
+        masonry = listOf(box(-20f, -12f, -4f, 14f), box(-4.1f, -12f, 22f, 0.4f), box(21.9f, -12f, 50.6f, 7.1f)))
 }
 
 class DrainAct(w: World) : Act(w) {
@@ -44,6 +44,8 @@ class DrainAct(w: World) : Act(w) {
     var since = 99f
     val sister = Child()
     var hand = false
+    /** Seconds beside the Sister: in the end she takes the hand herself. */
+    private var beside = 0f
 
     override fun start(checkpoint: Int, first: Boolean) {
         pulling = false; turning = false; hand = false; crank = 0f
@@ -59,7 +61,7 @@ class DrainAct(w: World) : Act(w) {
     val stranded get() = pool.level > Drain.AFLOAT
     private fun shape() {
         solids.clear()
-        if (!broken) solids += box(Drain.WALL_X, 4.4f, Drain.WALL_X + 1.6f, 12.4f)
+        if (!broken) solids += box(Drain.WALL_X, -12f, Drain.WALL_X + 1.6f, 12.4f)
         if (stranded && cat.mood == Catfish.Mood.REST) solids += box(62.4f, 10.4f, 72.6f, 13.6f)
     }
 
@@ -76,9 +78,11 @@ class DrainAct(w: World) : Act(w) {
     override fun step() {
         if (w.ended >= 0f) return
         val was = pedal
-        pedal = (pulling && atPedal()) || w.stones.any { abs(it.x - Drain.PEDAL_X) < 1f && it.y > 8.4f }
+        pedal = (pulling && atPedal()) || (!w.child.stone && w.dead < 0f && abs(w.child.x - Drain.PEDAL_X) < 1f && w.child.y > 8.7f) || w.stones.any { abs(it.x - Drain.PEDAL_X) < 1f && it.y > 8.4f }
         if (pedal && !was) w.sounds += Sound.SLUICE
         if (w.checkpoint == 0) hall.level = (hall.level + World.DT * (if (pedal) 0.9f else -0.6f)).coerceIn(Drain.HIGH, Drain.LOW)
+        if (atSister()) { beside += World.DT; if (beside > 5f && !hand) grab() } else beside = 0f
+        w.child.x = minOf(w.child.x, Drain.SISTER_X - 0.8f)
         pool()
         catfish()
         shape()

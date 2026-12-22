@@ -99,6 +99,8 @@ class BellAct(w: World) : Act(w) {
     override val holding get() = pulling
     /** The last bubble is held, not breathed. */
     override val keeps get() = w.child.x > 24f
+    /** It is small, and hardly pulls. */
+    override val lift get() = if (w.child.hug != null && w.child.x > 24f) -2.6f else 0f
     override fun sheltered(x: Float, y: Float) = false
     override fun finished() = given
 
@@ -113,7 +115,7 @@ class BellAct(w: World) : Act(w) {
             if (w.bubbles.none { it.x > 24f } && w.child.hug == null) last = minOf(1f, last + World.DT / 3f)
             for (i in w.bubbles.indices.reversed()) {
                 val b = w.bubbles[i]
-                if (b.x > 57f && b.x < 60.6f && b.y > 46.8f && b.volume() > 1.2f) { w.bubbles.removeAt(i); given = true; w.sounds += Sound.HUG; shape(); break }
+                if (b.x > 56.4f && b.x < 62f && b.y > 44.6f && b.volume() > 1.2f) { w.bubbles.removeAt(i); given = true; w.sounds += Sound.HUG; shape(); break }
                 if (b.x > 24f && b.y < 30f) w.bubbles.removeAt(i)
             }
         }

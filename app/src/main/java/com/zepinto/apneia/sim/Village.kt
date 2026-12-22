@@ -46,7 +46,7 @@ object Village {
         checkpoints = listOf(Checkpoint(-7f, 13f, 3f, 0.15f), Checkpoint(24.8f, 31f, 28f, 7.8f), Checkpoint(67.8f, 72.5f, 70f, 12.5f),
             Checkpoint(79.2f, 85f, 82f, 10f), Checkpoint(115.2f, 119.5f, 117.5f, 12.1f)),
         vessels = listOf(VesselSpec(29.4f, 14f, 27f, Refill.VENT), VesselSpec(39.6f, 14f, 27f, Refill.VENT)),
-        piles = listOf(25.5f),
+        piles = listOf(32f),
         props = listOf(Prop(PropKind.ROOM, 21.6f, 7.6f, 36.4f, 14.2f), Prop(PropKind.ROOM, 36.4f, 9.6f, 73f, 17.6f), Prop(PropKind.ROOM, 76f, 9.6f, 104f, 16.2f),
             Prop(PropKind.ROOM, 104f, 12f, 121f, 16.2f), Prop(PropKind.CHAIR, 26.2f, 9.1f), Prop(PropKind.CHAIR, 32.2f, 8.7f),
             Prop(PropKind.CHAIR, 78f, 11.2f), Prop(PropKind.CHAIR, 86.6f, 11f), Prop(PropKind.CHAIR, 97f, 10.9f)),

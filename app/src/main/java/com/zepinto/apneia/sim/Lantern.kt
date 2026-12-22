@@ -160,7 +160,7 @@ class LanternAct(w: World) : Act(w) {
             val m = Lantern.mouth(x)
             for (k in w.bubbles.indices.reversed()) {
                 val b = w.bubbles[k]
-                if (abs(b.x - x) < 0.85f && b.y > m - 0.9f && b.y < m + 0.9f && b.volume() > 0.8f) {
+                if (abs(b.x - x) < 1.35f && b.y > m - 1.6f && b.y < m + 1.1f && b.volume() > 0.8f) {
                     fuel[i] = minOf(80f, fuel[i] + b.volume() * 12f); w.bubbles.removeAt(k); w.sounds += Sound.SWELL
                 }
             }

@@ -347,4 +347,25 @@ class RiddleTest {
         val steps = Bot.drain[1]; val i = steps.indexOf(Tap)
         assertTrue(play(1, steps.take(i) + Wait(3f) + Go(97f, 10.8f, 20f), Drain.level()).w.child.x < 92f)
     }
+
+    private fun atTheHill() = World(Drain.level()).apply { respawn(2, true); child.x = 143f; child.y = Drain.ground.at(143f) - 0.6f }
+
+    @Test fun aHandAlreadyHeldOutIsTaken() {
+        val w = atTheHill(); val i = Input().apply { mx = 1f; hold = true }
+        repeat(120 * 8) { w.step(i) }
+        assertTrue("${w.child.x}", w.ended >= 0f)
+    }
+
+    @Test fun theSisterTakesTheHandInTheEnd() {
+        val w = atTheHill(); val i = Input().apply { mx = 1f }
+        repeat(120 * 4) { w.step(i) }; assertTrue(w.ended < 0f)
+        repeat(120 * 8) { w.step(i) }; assertTrue("${w.child.x}", w.ended >= 0f && w.child.x < Drain.SISTER_X)
+    }
+
+    @Test fun standingOnThePedalLowersTheWater() {
+        val w = World(Drain.level()).apply { respawn(0, true); child.x = Drain.PEDAL_X; child.y = 9f }
+        val i = Input().apply { my = 1f }
+        repeat(120 * 4) { w.step(i) }
+        assertTrue("${w.level.pockets[0].level}", w.level.pockets[0].level > 5f)
+    }
 }

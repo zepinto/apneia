@@ -355,6 +355,7 @@ class Painter {
         if (world.act is IceAct && top < 0f) { fill.color = grey(4, 0.72f); c.drawRect(left, top, right, 0.1f, fill) }
         if (bottom <= 0f) return
         c.drawRect(left, maxOf(0f, top), right, bottom, water)
+        if (world.act is WalkerAct) { fill.color = grey(190, 0.2f); c.drawRect(left, maxOf(0f, top), right, bottom, fill) }
         c.save()
         c.clipRect(left, maxOf(0f, top), right, bottom)
         val floor = world.level.ground.at(camX).coerceAtMost(26f)
@@ -453,7 +454,7 @@ class Painter {
             if (world.act is DrainAct) {
                 // Only where there is water: the ground may stand higher than the surface now.
                 var x = maxOf(left, p.x0 + 0.1f); val end = minOf(right, p.x1 - 0.1f, if (p === world.level.pockets[1]) Drain.WALL_X else p.x1)
-                while (x < end) { val n = minOf(x + 0.3f, end); if (world.level.ground.at(x) > p.level) c.drawLine(x, p.level, n, p.level, line); x = n }
+                while (x < end) { val n = minOf(x + 0.3f, end); if (world.level.ground.at(x) > p.level && !(p === world.level.pockets[0] && x > 21.7f && p.level < 7.1f)) c.drawLine(x, p.level, n, p.level, line); x = n }
             } else c.drawLine(p.x0 + 0.25f, p.level, p.x1 - 0.25f, p.level + sin(t * 2f) * 0.03f, line)
         }
     }
@@ -796,15 +797,15 @@ class Painter {
 
     /** Stone walls and tall windows, with what is left of the light. */
     private fun church(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) {
-        fill.color = grey(46, 0.8f); c.drawRect(x0, y0, x1, y1, fill)
+        fill.color = grey(72, 0.8f); c.drawRect(x0, y0, x1, y1, fill)
         val deep = y1 - y0 > 25f
         for (row in 0 until (if (deep) 5 else 1)) {
             val y = if (deep) y0 + 5f + row * 9f else (y0 + y1) / 2 - 0.6f
             var x = x0 + 4.5f
             while (x < x1 - 1.5f) {
                 if (x > left - 6f && x < right + 6f && y > top - 6f && y < bottom + 6f) {
-                    halo(c, x, y, 5f, 0.42f)
-                    fill.color = grey(170, 0.4f); c.drawRect(x - 0.55f, y - 1.2f, x + 0.55f, y + 1.7f, fill); c.drawArc(x - 0.55f, y - 1.9f, x + 0.55f, y - 0.5f, 180f, 180f, true, fill)
+                    halo(c, x, y, 5.5f, 0.5f)
+                    fill.color = grey(205, 0.45f); c.drawRect(x - 0.55f, y - 1.2f, x + 0.55f, y + 1.7f, fill); c.drawArc(x - 0.55f, y - 1.9f, x + 0.55f, y - 0.5f, 180f, 180f, true, fill)
                     line.color = grey(8, 0.8f); line.strokeWidth = 0.07f; c.drawLine(x, y - 1.9f, x, y + 1.7f, line); c.drawLine(x - 0.55f, y - 0.2f, x + 0.55f, y - 0.2f, line)
                 }
                 x += 7f
@@ -956,6 +957,8 @@ class Painter {
         for (f in a.flowers) if (f.rest == 0f || f.rest > 6f) spot(c, f.x, f.y, 1.2f + f.open * 2.5f, 0.6f)
         for ((i, x) in Lantern.lamps.withIndex()) if (a.lit[i]) spot(c, x, Lantern.mouth(x), 7f * minOf(1f, a.fuel[i] / 6f + 0.4f) * flicker) else if (a.fuel[i] > 0f) spot(c, x, Lantern.mouth(x) - 0.4f, 1.6f, 0.6f)
         for (p in world.level.pockets) spot(c, (p.x0 + p.x1) / 2, p.level, 4f, 0.65f)
+        // Wet iron: the winch can be seen from the hole.
+        spot(c, Lantern.WINCH_X, Lantern.WINCH_Y, 2.4f, 0.6f)
         for ((i, p) in world.level.lost.withIndex()) if (!world.lostTaken[i]) spot(c, p[0], p[1], 1.5f, 0.8f)
         if (a.bloom > 0.02f) spot(c, Lantern.BLOOM_X, 9.5f, 2f + 9f * a.bloom, minOf(1f, a.bloom * 2f))
         c.restore()
@@ -1163,7 +1166,7 @@ class Painter {
         val wx = Drain.WALL_X
         if (left < wx + 12f && right > wx - 2f) {
             if (!a.broken) {
-                fill.color = black; c.drawRect(wx, 4.4f, wx + 1.6f, 12.6f, fill)
+                fill.color = black; c.drawRect(wx, minOf(top, 4.4f), wx + 1.6f, 12.6f, fill)
                 line.color = grey(150, 0.7f); line.strokeWidth = 0.04f
                 path.rewind(); path.moveTo(wx + 0.02f, 7.4f); path.lineTo(wx + 0.5f, 8.2f); path.lineTo(wx + 0.25f, 9f); path.lineTo(wx + 0.8f, 9.8f); path.lineTo(wx + 0.1f, 10.8f); path.moveTo(wx + 0.25f, 9f); path.lineTo(wx + 1.2f, 8.7f); path.moveTo(wx + 0.8f, 9.8f); path.lineTo(wx + 1.4f, 10.3f); c.drawPath(path, line)
                 halo(c, wx + 0.3f, 9.2f, 1.6f, 0.3f)
@@ -1240,7 +1243,7 @@ class Painter {
         for (k in 1..8) path.lineTo(bx - a.face * k * 0.16f, y - 1.75f + k * 0.09f * (1f - 0.6f * a.full) + sin(t * 1.8f + k * 0.8f) * 0.05f * k * 0.5f); c.drawPath(path, line)
         val lean = if (a.brink && a.air > 0f) 9f + sin(t * 5f) * 1.5f else 0f
         c.save(); c.rotate(lean, a.x, y)
-        suit(c, a.x, y, 1f, a.face, if (a.up > 0f && e < 0f) sin(t * 1.3f) * 0.3f else sin(a.stride * PI.toFloat()), 1f, a.full, 1f + 0.028f * a.air, free)
+        suit(c, a.x, y, 1f, if (a.back > 0.5f) -a.face else a.face, if (a.up > 0f && e < 0f) sin(t * 1.3f) * 0.3f else sin(a.stride * PI.toFloat()), 1f, a.full, 1f + 0.028f * a.air, free)
         c.restore()
         if (free) {
             // An old face, a beard, and the lamp given back.
@@ -1536,7 +1539,16 @@ class Painter {
     // ---- the Dam ----
 
     private fun dam(c: Canvas, world: World, a: DamAct) {
-        // The intakes all look alike.
+        // The intakes all look alike, but what drifts in the water goes into the ones that pull.
+        for (q in Dam.intakes) if (q[1] > left && q[0] < right) for (dir in intArrayOf(1, -1)) {
+            if (q[2] == (if (dir == 1) 2f else 1f)) continue
+            val far = if (q[2] == 3f) 2.2f else 4.2f; val end = if (dir == 1) 12.8f else 5.2f
+            for (k in 0 until 26) {
+                var p = hash(k, 41) + t * (0.35f + 0.25f * hash(k, 42)); p -= Math.floor(p.toDouble()).toFloat()
+                val x = q[0] + 0.2f + hash(k, 43) * (q[1] - q[0] - 0.4f); val y = end - dir * far * (1f - p * p); val len = 0.1f + 0.55f * p
+                line.color = grey(225, 0.6f * p); line.strokeWidth = 0.035f; c.drawLine(x, y, x, y - dir * len, line)
+            }
+        }
         for (q in Dam.intakes) if (q[1] > left && q[0] < right) for (roof in 0..1) {
             val y0 = if (roof == 1) 4.75f else 12.8f; val y1 = y0 + 0.45f
             fill.color = black; c.drawRect(q[0] - 0.2f, y0, q[1] + 0.2f, y1, fill)

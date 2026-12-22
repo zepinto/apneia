@@ -69,7 +69,7 @@ class Bot(private val steps: List<Step>) {
         private val lift = listOf(Go(29.4f, 13.1f), Hold(true), Go(33.4f, 15.5f, 60f, 2.25f), Hold(false))
         val village = listOf(
             listOf(Go(12.5f, 0.3f), Breathe, Go(19f, 12.6f), Go(23f, 12.8f), Go(27f, 10f), Go(28f, 7.9f), Breathe),
-            listOf(Go(25.8f, 13.1f), Hold(true), Hold(false)) + lift + listOf(Drop, Go(30.8f, 9.5f), Go(28f, 7.9f), Breathe, Go(25.8f, 13.1f), Hold(true), Hold(false)) + lift +
+            listOf(Go(31.6f, 13.1f), Hold(true), Hold(false)) + lift + listOf(Drop, Go(30.8f, 9.5f), Go(28f, 7.9f), Breathe, Go(31.6f, 13.1f), Hold(true), Hold(false)) + lift +
                 listOf(Drop, Go(30.8f, 9.5f), Go(28f, 7.9f), Breathe, Wait(1f), Go(32f, 11f), Go(37f, 11.4f), Go(39.4f, 13f), Aim(0.96f, 0.27f), Hold(true),
                     Go(43.7f, 11f), Wait(1.5f), Go(66f, 14.6f), Aim(0f, 0f), Go(69f, 13.6f), Hold(false), Go(70f, 12.5f), Breathe),
             listOf(Go(73.5f, 14.4f), Go(78f, 12.4f), Go(82f, 10f), Breathe),

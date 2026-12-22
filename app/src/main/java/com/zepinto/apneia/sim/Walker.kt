@@ -14,7 +14,7 @@ object Walker {
     const val BRAVE = 6.5f
     const val REST = 56f
     const val PLATE_X = 69.5f
-    const val PLATE_W = 2f
+    const val PLATE_W = 2.8f
     const val GATE_X = 80f
     const val LEVER_X = 83.6f
     const val LEVER_Y = 22.4f
@@ -58,6 +58,8 @@ class WalkerAct(w: World) : Act(w) {
     var gate = 0f
     /** The Child holds its hand. */
     var hand = false
+    /** It looks back: strong enough to go, but not without the Child. */
+    var back = 0f
     private var pulling = false
     val foot get() = Walker.ground.at(x) - up
     val atFoot get() = x >= Walker.FOOT
@@ -96,7 +98,11 @@ class WalkerAct(w: World) : Act(w) {
     override fun step() {
         if (w.ended >= 0f) { climb(); return }
         feed()
-        full += ((if (air > 0f) 1f else 0f) - full) * World.DT * 3f
+        // Too weak for the wind, it sags; ready, it stands straight and looks round for the Child.
+        val weak = brink && air < Walker.BRAVE
+        full += ((if (air <= 0f) 0f else if (weak) 0.72f else 1f) - full) * World.DT * 3f
+        val alone = brink && !weak && x - w.child.x !in -0.5f..3.4f
+        back = (back + World.DT * (if (alone) 3f else -3f)).coerceIn(0f, 1f)
         val before = gate
         gate = (gate + World.DT * (if (latched || (onPlate)) 0.7f else -0.5f)).coerceIn(0f, 1f)
         if (before == 0f && gate > 0f) w.sounds += Sound.SLUICE
