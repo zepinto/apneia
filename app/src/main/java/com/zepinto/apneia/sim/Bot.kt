@@ -93,6 +93,12 @@ class Bot(private val steps: List<Step>) {
             listOf(Go(16.8f, 45f), Go(23f, 46.6f), Go(34.7f, 41.5f), Go(34.7f, 38.4f), Breathe),
             listOf(Go(45.2f, 45.6f)) + pull + pull + listOf(Go(36f, 41f), Go(34.7f, 38.4f), Breathe, Wait(9f), Breathe, Go(45.2f, 45.6f), Hold(true), Go(57.9f, 49f), Hold(false)))
 
+        private fun lamp(x: Float) = listOf(Go(115.5f, 9.4f), Wait(1.6f), Go(115.5f, 8.2f), Hold(true), Go(x, 9f, 60f, 0.5f), Hold(false), Wait(0.6f))
+        val lantern = listOf(
+            listOf(Go(4f, 1f), Go(25f, 8.6f), Wait(0.6f), Go(27f, 7.2f), Hold(true), Go(45.4f, 8f, 60f, 1.2f), Hold(false), Wait(0.4f), Go(47f, 7.2f), Hold(true), Go(70f, 7.4f, 60f, 1f), Go(73f, 5.6f, 60f, 0.8f), Hold(false), Go(73.5f, 4.9f), Breathe),
+            listOf(Go(76f, 6.9f), Go(82f, 8f), Hold(true), Hold(false), Go(76f, 6.9f), Go(73.5f, 4.9f), Breathe, Go(76f, 7f), Go(86f, 8.5f), Go(94.2f, 8.9f), Hold(true), Wait(1.2f), Hold(false), Go(101f, 7.4f), Go(103f, 5.1f), Breathe),
+            listOf(Go(106f, 8f)) + lamp(110f) + listOf(Go(106f, 7.6f), Go(103f, 5.1f), Breathe, Go(106f, 8f)) + lamp(121.5f) + listOf(Go(131f, 9.6f), Wait(1f), Go(140f, 9.8f), Go(147f, 10f)))
+
         private val pick = listOf(Hold(true), Hold(false))
         val orchard = listOf(
             listOf(Go(29f, 0.1f), Breathe),

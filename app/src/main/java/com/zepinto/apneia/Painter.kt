@@ -9,6 +9,8 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -22,6 +24,8 @@ import com.zepinto.apneia.sim.Dam
 import com.zepinto.apneia.sim.DamAct
 import com.zepinto.apneia.sim.Ice
 import com.zepinto.apneia.sim.IceAct
+import com.zepinto.apneia.sim.Lantern
+import com.zepinto.apneia.sim.LanternAct
 import com.zepinto.apneia.sim.OrchardAct
 import com.zepinto.apneia.sim.Profile
 import com.zepinto.apneia.sim.PropKind
@@ -318,13 +322,15 @@ class Painter {
         things(c, world)
         for (b in world.bubbles) bubble(c, b, 1f)
         if (world.act !is BellAct || world.ended < 2.6f) child(c, world)
+        (world.act as? LanternAct)?.let { carried(c, world, it) }
         terrain(c, world)
         if (world.act is BellAct) lid(c)
         streaks(c, world)
         surface(c, world, true)
         murk(c, world)
         motes(c)
-        if (world.child.y > 1f && world.ended < 1f && world.act !is BellAct) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(26f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
+        (world.act as? LanternAct)?.let { night(c, world, it) }
+        if (world.child.y > 1f && world.ended < 1f && world.act !is BellAct && world.act !is LanternAct) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(26f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
         c.restore()
         post(c, world, fade, dim)
     }
@@ -346,7 +352,7 @@ class Painter {
         val floor = world.level.ground.at(camX).coerceAtMost(26f)
         for ((i, l) in back.withIndex()) {
             drawLayer(c, l, floor, 0f, 1f - 0.85f * (world.ended / 4f).coerceIn(0f, 1f))
-            if (i == 1) when (world.level.vista) { Vista.DAM -> damFar(c, world); Vista.VILLAGE -> village(c, world); Vista.BELL -> bellFar(c, world); else -> {} }
+            if (i == 1) when (world.level.vista) { Vista.DAM -> damFar(c, world); Vista.VILLAGE -> village(c, world); Vista.BELL -> bellFar(c, world); Vista.WALKER -> walkerFar(c, world); else -> {} }
             fill.color = grey(120, 0.05f); c.drawRect(left, maxOf(0f, top), right, bottom, fill)
         }
         // Light falling from the surface.
@@ -522,6 +528,7 @@ class Painter {
         (world.act as? IceAct)?.let { underIce(c, it) }
         (world.act as? DamAct)?.let { dam(c, world, it); iceLid(c, world, it) }
         (world.act as? OrchardAct)?.let { orchard(c, world, it) }
+        (world.act as? LanternAct)?.let { mine(c, world, it) }
         for ((i, p) in lv.lost.withIndex()) if (!world.lostTaken[i]) {
             val y = p[1] + sin(t * 1.3f) * 0.08f
             halo(c, p[0], y, 1.1f + sin(t * 2f) * 0.15f, 0.8f)
@@ -898,6 +905,187 @@ class Painter {
         for (i in 0..5) c.drawRect(x + 2.5f + i * 3.4f, 25f, x + 3.5f + i * 3.4f, 28.5f, fill)
         line.color = grey(60, 0.5f); line.strokeWidth = 0.07f
         for (i in 0..7) c.drawLine(x - i * 0.35f, 4f + i * 5f, x + 60f, 4f + i * 5f, line)
+    }
+
+    // ---- the Lantern ----
+
+    private val hole = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
+    private val spot: Bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).also {
+        Canvas(it).drawPaint(Paint().apply {
+            shader = RadialGradient(64f, 64f, 64f, intArrayOf(grey(255, 1f), grey(255, 0.93f), grey(255, 0.5f), grey(255, 0.14f), grey(255, 0f)), floatArrayOf(0f, 0.3f, 0.6f, 0.82f, 1f), Shader.TileMode.CLAMP)
+        })
+    }
+    private fun spot(c: Canvas, x: Float, y: Float, r: Float, a: Float = 1f) {
+        if (r <= 0f || x + r < left || x - r > right) return
+        hole.alpha = (a.coerceIn(0f, 1f) * 255).toInt(); rect.set(x - r, y - r, x + r, y + r); c.drawBitmap(spot, null, rect, hole)
+    }
+
+    /** Down here there is no light but what is carried in. */
+    private fun night(c: Canvas, world: World, a: LanternAct) {
+        val ch = world.child
+        val deep = ((ch.x - 9f) / 9f).coerceIn(0f, 1f) * (1f - ((ch.x - 137f) / 6f).coerceIn(0f, 1f))
+        if (deep <= 0f) return
+        c.saveLayer(left, top, right, bottom, null)
+        fill.color = grey(0, 0.965f * deep); c.drawRect(left, top, right, bottom, fill)
+        val flicker = 1f + sin(t * 9f) * 0.015f + sin(t * 23f) * 0.012f
+        spot(c, ch.x + ch.facing * 0.4f, ch.y, 2.1f, 0.75f)
+        if (a.flame > 0f) spot(c, a.lightX, a.lightY + 0.2f, (2.6f + 6f * kotlin.math.sqrt(a.flame)) * flicker)
+        ch.hug?.let { spot(c, it.x, it.y, 1.6f + it.radius() * 4f, 0.7f) }
+        for (b in world.bubbles) spot(c, b.x, b.y, 1f + b.radius() * 5f, 0.8f)
+        for (f in a.flowers) if (f.rest == 0f || f.rest > 6f) spot(c, f.x, f.y, 1.2f + f.open * 2.5f, 0.6f)
+        for ((i, x) in Lantern.lamps.withIndex()) if (a.lit[i]) spot(c, x, Lantern.mouth(x), 7f * minOf(1f, a.fuel[i] / 6f + 0.4f) * flicker) else if (a.fuel[i] > 0f) spot(c, x, Lantern.mouth(x) - 0.4f, 1.6f, 0.6f)
+        for (p in world.level.pockets) spot(c, (p.x0 + p.x1) / 2, p.level, 4f, 0.65f)
+        for ((i, p) in world.level.lost.withIndex()) if (!world.lostTaken[i]) spot(c, p[0], p[1], 1.5f, 0.8f)
+        if (a.bloom > 0.02f) spot(c, Lantern.BLOOM_X, 9.5f, 2f + 9f * a.bloom, minOf(1f, a.bloom * 2f))
+        c.restore()
+    }
+
+    private fun mine(c: Canvas, world: World, a: LanternAct) {
+        val gr = Lantern.ground; val rf = Lantern.roof
+        // The Sister stays on the shore, beside the prints that end at the water.
+        if (left < 4f) {
+            halo(c, -5.2f, -2.4f, 1.6f, 0.25f)
+            waits.x = -5.6f; waits.y = gr.at(-5.6f) - 0.55f; waits.facing = 1f; waits.onLand = true
+            figure(c, waits, other, 0.6f, black, true)
+            fill.color = grey(60, 0.8f)
+            for (k in 0..7) { val x = -3.4f + k * 0.62f; val y = gr.at(x); if (y < 0.1f) c.drawOval(x - 0.13f, y - 0.03f, x + 0.13f, y + 0.05f, fill) }
+        }
+        // Pit props, a rail and a truck that never came up.
+        var i = 2
+        while (i < 17) {
+            val x = i * 8f + 1.5f; i++
+            if (x < left - 2f || x > right + 2f || x in 69f..78f || x in 85f..93f || x in 99f..107f || x in 131f..139f) continue
+            val y0 = rf.at(x); val y1 = gr.at(x)
+            line.color = grey(3); line.strokeWidth = 0.24f; c.drawLine(x - 1f, y1 + 0.1f, x - 0.8f, y0 + 0.3f, line); c.drawLine(x + 1f, y1 + 0.1f, x + 0.8f, y0 + 0.3f, line)
+            line.strokeWidth = 0.3f; c.drawLine(x - 1.4f, y0 + 0.2f, x + 1.4f, y0 + 0.2f, line)
+            line.color = grey(120, 0.35f); line.strokeWidth = 0.03f; c.drawLine(x - 1.4f, y0 + 0.36f, x + 1.4f, y0 + 0.36f, line)
+        }
+        if (left < 58f && right > 48f) {
+            val y = gr.at(52f)
+            fill.color = black; path.rewind(); path.moveTo(50.7f, y - 1.2f); path.lineTo(53.3f, y - 1.2f); path.lineTo(52.9f, y - 0.25f); path.lineTo(51.1f, y - 0.25f); path.close(); c.drawPath(path, fill)
+            c.drawCircle(51.5f, y - 0.18f, 0.23f, fill); c.drawCircle(52.5f, y - 0.18f, 0.23f, fill)
+            line.color = grey(130, 0.5f); line.strokeWidth = 0.035f; c.drawLine(50.7f, y - 1.2f, 53.3f, y - 1.2f, line)
+        }
+        for ((k, x) in Lantern.weeds.withIndex()) if (x > left - 2f && x < right + 2f) nightWeed(c, x, a.weed[k])
+        for (f in a.flowers) if (f.x > left - 2f && f.x < right + 2f) flower(c, f)
+        // The rope from hook to winch.
+        if (left < 97f && right > 80f) {
+            line.color = grey(20); line.strokeWidth = 0.05f
+            path.rewind(); path.moveTo(Lantern.HOOK_X, Lantern.HOOK_Y - 0.5f); path.quadTo(88f, 7.9f, 89f, 7.75f); path.lineTo(91.5f, 7.75f); path.quadTo(93f, 7.8f, Lantern.WINCH_X, Lantern.WINCH_Y - 1f); c.drawPath(path, line)
+            c.drawLine(Lantern.HOOK_X, rf.at(Lantern.HOOK_X), Lantern.HOOK_X, Lantern.HOOK_Y - 0.1f, line); c.drawArc(Lantern.HOOK_X - 0.16f, Lantern.HOOK_Y - 0.25f, Lantern.HOOK_X + 0.16f, Lantern.HOOK_Y + 0.07f, 0f, 200f, false, line)
+            line.color = grey(150, 0.7f); line.strokeWidth = 0.03f; c.drawArc(Lantern.HOOK_X - 0.16f, Lantern.HOOK_Y - 0.25f, Lantern.HOOK_X + 0.16f, Lantern.HOOK_Y + 0.07f, 0f, 200f, false, line)
+            val wx = Lantern.WINCH_X; val wy = Lantern.WINCH_Y
+            fill.color = black; c.drawRect(wx - 0.12f, wy, wx + 0.12f, gr.at(wx) + 0.2f, fill); c.drawCircle(wx, wy, 0.42f, fill)
+            line.color = grey(140, 0.7f); line.strokeWidth = 0.04f; c.drawCircle(wx, wy, 0.36f, line)
+            for (k in 0..2) { val g = k * 1.047f + a.haul * 14f; c.drawLine(wx - cos(g) * 0.36f, wy - sin(g) * 0.36f, wx + cos(g) * 0.36f, wy + sin(g) * 0.36f, line) }
+            for (k in 0 until 70) {
+                val g = hash(k, 1) * 6.28f + t * (0.5f + hash(k, 2)) * (if (k % 2 == 0) 1f else -1f); val r = 0.25f + hash(k, 3) * 1.25f
+                val x = a.fx + cos(g) * r * 1.25f; val y = (a.fy + sin(g * 1.3f + k) * r * 0.8f).coerceIn(rf.at(x) + 0.12f, gr.at(x) - 0.12f)
+                val dir = if (-sin(g) * (if (k % 2 == 0) 1f else -1f) > 0f) 1f else -1f
+                fill.color = grey(190 + (hash(k, 4) * 60).toInt(), 0.95f)
+                path.rewind(); path.moveTo(x + dir * 0.2f, y); path.quadTo(x, y - 0.1f, x - dir * 0.15f, y); path.lineTo(x - dir * 0.27f, y - 0.08f); path.lineTo(x - dir * 0.27f, y + 0.08f); path.lineTo(x - dir * 0.15f, y); path.quadTo(x, y + 0.1f, x + dir * 0.2f, y); path.close(); c.drawPath(path, fill)
+            }
+        }
+        for ((k, x) in Lantern.lamps.withIndex()) if (x > left - 8f && x < right + 8f) {
+            val m = Lantern.mouth(x); val on = a.lit[k]; val f = minOf(1f, a.fuel[k] / 30f)
+            if (on) { halo(c, x, m - 0.3f, 5f, 0.5f); halo(c, x, m - 0.3f, 1.6f, 0.9f) }
+            line.color = black; line.strokeWidth = 0.07f; c.drawLine(x, rf.at(x), x, m - 1.05f, line)
+            fill.color = black; path.rewind(); path.moveTo(x - 0.14f, m - 1.1f); path.lineTo(x + 0.14f, m - 1.1f); path.lineTo(x + 0.62f, m - 0.72f); path.lineTo(x - 0.62f, m - 0.72f); path.close(); c.drawPath(path, fill)
+            fill.color = grey(if (on) 255 else 70, if (on) 0.95f else 0.45f); c.drawRect(x - 0.42f, m - 0.72f, x + 0.42f, m, fill)
+            if (!on && f > 0f) { fill.color = grey(225, 0.7f); c.drawRect(x - 0.42f, m - 0.72f, x + 0.42f, m - 0.72f + 0.72f * f, fill) }
+            line.color = grey(200, 0.75f); line.strokeWidth = 0.045f; c.drawRect(x - 0.42f, m - 0.72f, x + 0.42f, m, line)
+        }
+        if (left < 141f && right > 128f) greatFlower(c, a)
+        // The lantern itself.
+        if (world.dead < 0f || a.hung) {
+            val ch = world.child
+            val x = if (a.hung) a.lightX else ch.x - ch.facing * 0.18f; val y = if (a.hung) a.lightY - 0.05f else ch.y + 0.12f
+            if (a.flame > 0f) halo(c, x, y + 0.2f, 1.5f + 1.2f * a.flame, 0.45f + 0.35f * a.flame)
+        }
+    }
+
+    /** After the Child, so that it is never hidden. */
+    private fun carried(c: Canvas, world: World, a: LanternAct) {
+        val ch = world.child
+        val x = if (a.hung) a.lightX else ch.x - ch.facing * 0.18f; val y = if (a.hung) a.lightY - 0.05f else ch.y + 0.12f
+        fill.color = grey(40); c.drawRect(x - 0.13f, y + 0.08f, x + 0.13f, y + 0.46f, fill)
+        if (a.flame > 0f) { fill.color = grey(255, 0.55f + 0.45f * a.flame); val q = 0.13f + 0.17f * a.flame; c.drawRect(x - 0.09f, y + 0.42f - q, x + 0.09f, y + 0.42f, fill) }
+        line.color = grey(if (a.flame > 0f) 170 else 80); line.strokeWidth = 0.035f; c.drawRect(x - 0.13f, y + 0.08f, x + 0.13f, y + 0.46f, line); c.drawArc(x - 0.1f, y - 0.06f, x + 0.1f, y + 0.2f, 180f, 180f, false, line)
+    }
+
+    private val waits = com.zepinto.apneia.sim.Child()
+
+    /** Fingers from roof and floor, tight in the dark, drawn back in the light. */
+    private fun nightWeed(c: Canvas, x: Float, open: Float) {
+        val y0 = Lantern.roof.at(x) - 0.2f; val y1 = Lantern.ground.at(x) + 0.2f; val half = (y1 - y0) / 2
+        for (k in 0 until 14) {
+            val down = k % 2 == 0; val bx = x - 0.75f + k * 0.115f
+            val len = half * (1.12f + 0.25f * hash(k, 6)) * (1f - 0.8f * open); val dir = if (down) 1f else -1f; val by = if (down) y0 else y1
+            line.color = grey(2 + (k % 3) * 9); line.strokeWidth = 0.15f - 0.05f * open
+            path.rewind(); path.moveTo(bx, by)
+            for (s in 1..8) { val q = s / 8f; path.lineTo(bx + sin(t * 1.4f + s * 0.8f + k * 1.9f) * 0.2f * q + open * (hash(k, 7) - 0.5f) * 1.6f * q, by + dir * len * q) }
+            c.drawPath(path, line)
+            line.color = grey(120, 0.3f); line.strokeWidth = 0.02f; c.drawPath(path, line)
+        }
+    }
+
+    private fun flower(c: Canvas, f: com.zepinto.apneia.sim.Flower) {
+        val x = f.x; val g = Lantern.ground.at(x); val y = f.y; val full = f.rest == 0f; val o = f.open
+        line.color = black; line.strokeWidth = 0.11f
+        path.rewind(); path.moveTo(x - 0.1f, g + 0.1f); path.quadTo(x + 0.25f, g - 0.5f, x, y + 0.25f); c.drawPath(path, line)
+        line.strokeWidth = 0.07f; c.drawLine(x + 0.08f, g - 0.4f, x + 0.6f, g - 0.75f, line); c.drawLine(x + 0.05f, g - 0.25f, x - 0.55f, g - 0.5f, line)
+        if (full) { halo(c, x, y - 0.1f, 0.9f + o, 0.45f + 0.4f * o); bubbleAt(c, x, y - 0.15f - o * 0.15f, 0.2f + 0.12f * o, x, 0.95f) }
+        for (k in -2..2) {
+            val ang = k * (0.16f + 0.34f * o)
+            c.save(); c.rotate(ang * 57.3f, x, y + 0.3f)
+            fill.color = grey(if (k % 2 == 0) 10 else 26, if (full) 0.9f else 1f)
+            path.rewind(); path.moveTo(x, y + 0.35f); path.quadTo(x - 0.24f, y - 0.1f, x, y - 0.72f); path.quadTo(x + 0.24f, y - 0.1f, x, y + 0.35f); path.close(); c.drawPath(path, fill)
+            line.color = grey(190, 0.45f); line.strokeWidth = 0.022f; c.drawPath(path, line)
+            c.restore()
+        }
+    }
+
+    /** The great flower fills the way out, and opens when it thinks it is day. */
+    private fun greatFlower(c: Canvas, a: LanternAct) {
+        val x = Lantern.BLOOM_X - 0.1f; val y = Lantern.ground.at(x); val o = a.bloom
+        halo(c, x, 9.4f, 3f + 5f * o, 0.25f + 0.55f * o)
+        for (k in intArrayOf(-3, 3, -2, 2, -1, 1, 0)) {
+            c.save(); c.rotate(k * (7f + 22f * o) + sin(t * 0.7f + k) * 1.2f, x, y)
+            val s = 1f - 0.25f * o
+            fill.color = grey(8 + (3 - abs(k)) * 7)
+            path.rewind(); path.moveTo(x, y + 0.2f); path.cubicTo(x - 1.5f, y - 1.2f, x - 1f, y - 3.6f * s, x, y - 4.7f * s); path.cubicTo(x + 1f, y - 3.6f * s, x + 1.5f, y - 1.2f, x, y + 0.2f); path.close(); c.drawPath(path, fill)
+            line.color = grey(200, 0.3f + 0.4f * o); line.strokeWidth = 0.035f; c.drawPath(path, line)
+            line.color = grey(150, 0.25f); c.drawLine(x, y - 0.4f, x, y - 3.9f * s, line)
+            c.restore()
+        }
+    }
+
+    /** Far off on the lake bed: a heavy shape with a light in its helmet, walking away. */
+    private fun walkerFar(c: Canvas, world: World) {
+        val e = world.level.endX
+        if (right < e - 2f) return
+        val x = e + 15f + maxOf(0f, world.ended) * 0.35f; val y = 24f; val s = sin(t * 1.6f)
+        halo(c, x + 0.5f, y - 3f, 13f, 0.5f)
+        fill.color = grey(10, 0.8f); path.rewind(); path.moveTo(e, 60f); path.lineTo(e + 3f, 25f); path.quadTo(x, 23.3f, x + 34f, 25.5f); path.lineTo(x + 34f, 60f); path.close(); c.drawPath(path, fill)
+        for (k in 1..7) { fill.color = grey(150, 0.3f); c.drawOval(x - k * 1.3f - 0.3f, y - 0.05f, x - k * 1.3f + 0.3f, y + 0.12f, fill) }
+        suit(c, x, y, 1.7f, 1f, s, 0.95f, 1f)
+    }
+
+    /** The diving suit. y is the ground under its boots; step -1 to 1; full: how much air is in it. */
+    private fun suit(c: Canvas, x: Float, y: Float, s: Float, face: Float, step: Float, alpha: Float, full: Float) {
+        c.save(); c.translate(x, y); c.scale(s * face, s); c.rotate((1f - full) * 38f, 0f, 0f)
+        c.scale(1f, 0.72f + 0.28f * full)
+        line.color = grey(5, alpha); line.strokeWidth = 0.34f
+        c.drawLine(0f, -0.95f, step * 0.36f, -0.12f, line); c.drawLine(0f, -0.95f, -step * 0.36f, -0.12f, line)
+        fill.color = grey(5, alpha)
+        for (k in intArrayOf(-1, 1)) c.drawRoundRect(k * step * 0.36f - 0.2f, -0.2f, k * step * 0.36f + 0.34f, 0f, 0.06f, 0.06f, fill)
+        c.drawOval(-0.44f, -1.9f, 0.44f, -0.72f, fill)
+        line.strokeWidth = 0.24f; c.drawLine(0.05f, -1.6f, 0.42f - step * 0.12f, -1f, line); c.drawLine(-0.05f, -1.6f, -0.35f + step * 0.12f, -1.02f, line)
+        c.drawCircle(0f, -2.12f, 0.37f, fill); c.drawRect(-0.4f, -1.86f, 0.4f, -1.72f, fill)
+        fill.color = grey(240, alpha * (0.25f + 0.7f * full)); c.drawCircle(0.14f, -2.13f, 0.17f, fill)
+        line.color = grey(5, alpha); line.strokeWidth = 0.035f; c.drawLine(0.14f, -2.3f, 0.14f, -1.96f, line)
+        line.color = grey(170, alpha * 0.5f); line.strokeWidth = 0.03f; c.drawArc(-0.37f, -2.49f, 0.37f, -1.75f, 200f, 90f, false, line)
+        c.restore()
     }
 
     // ---- the Bell ----

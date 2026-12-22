@@ -22,7 +22,7 @@ import kotlin.math.sin
 class GameView(context: Context, private val audio: Audio) : View(context) {
     private val prefs = context.getSharedPreferences("apneia", Context.MODE_PRIVATE)
     /** The furthest place reached, and the chapter being played. */
-    private var topChapter = prefs.getInt("chapter", 0).coerceIn(0, chapters.size - 1)
+    private var topChapter = prefs.getInt("chapter", 0)
     private var topPlace = prefs.getInt("reached", 0)
     private var chapter = topChapter
     /** One bit for each lost breath, two in each chapter. */
@@ -53,7 +53,14 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
     private var handId = -1; private var hx = 0f; private var hy = 0f; private var handTime = 0L
     private var handUsed = false
 
-    init { lost = prefs.getInt("lost", 0); recall(); topPlace = topPlace.coerceIn(0, places[chapter] - 1); world.respawn(topPlace, true); painter.reset(world) }
+    init {
+        // Versions before 0.7.0 did not write down that the Bell was finished: whoever reached its last room may go on.
+        if (topChapter == 5 && topPlace >= places[5] - 1) { topChapter = 6; topPlace = 0 }
+        // Everything there was is finished: stay at the last place until there is more.
+        if (topChapter >= chapters.size) { topChapter = chapters.size - 1; topPlace = places.last() - 1 }
+        chapter = topChapter; world = World(chapters[chapter].level())
+        lost = prefs.getInt("lost", 0); recall(); topPlace = topPlace.coerceIn(0, places[chapter] - 1); world.respawn(topPlace, true); painter.reset(world)
+    }
 
     fun debugStart(ch: Int, cp: Int, demo: Boolean) {
         begin(ch, cp)
@@ -62,9 +69,9 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
 
     private fun remember() {
         for (i in world.lostTaken.indices) if (world.lostTaken[i]) lost = lost or (1 shl (chapter * 2 + i))
-        prefs.edit().putInt("lost", lost).apply(); painter.lights = Integer.bitCount(lost)
+        prefs.edit().putInt("lost", lost).apply(); painter.lights = Integer.bitCount(lost and 0xFFF)
     }
-    private fun recall() { for (i in world.lostTaken.indices) world.lostTaken[i] = lost shr (chapter * 2 + i) and 1 == 1; painter.lights = Integer.bitCount(lost) }
+    private fun recall() { for (i in world.lostTaken.indices) world.lostTaken[i] = lost shr (chapter * 2 + i) and 1 == 1; painter.lights = Integer.bitCount(lost and 0xFFF) }
 
     private fun load(ch: Int, cp: Int) { chapter = ch; world = World(chapters[ch].level()); recall(); world.respawn(cp, true); painter.reset(world) }
 
@@ -115,7 +122,8 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
         painter.draw(canvas, world, width, height, maxOf(blackIn, endFade), if (paused) 0.6f else 0f)
         overlay(canvas)
         if (world.ended > world.level.endLength) {
-            if (chapter + 1 < chapters.size) { save(chapter + 1, 0); begin(chapter + 1, 0) } else toTitle()
+            if (chapter + 1 < chapters.size) { save(chapter + 1, 0); begin(chapter + 1, 0) }
+            else { prefs.edit().putInt("chapter", chapters.size).putInt("reached", 0).apply(); toTitle() }
             bot = null
         }
         postInvalidateOnAnimation()

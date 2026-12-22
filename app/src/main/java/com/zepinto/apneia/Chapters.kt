@@ -1,6 +1,7 @@
 package com.zepinto.apneia
 
 import com.zepinto.apneia.sim.Bot
+import com.zepinto.apneia.sim.Lantern
 import com.zepinto.apneia.sim.Level
 import com.zepinto.apneia.sim.Bell
 import com.zepinto.apneia.sim.Dam
@@ -16,4 +17,5 @@ val chapters = listOf(Chapter(Shore::level, Bot.shore), Chapter(Orchard::level, 
     Chapter(Village::level, Bot.village),
     Chapter(Dam::level, Bot.dam),
     Chapter(Ice::level, Bot.ice),
-    Chapter(Bell::level, Bot.bell))
+    Chapter(Bell::level, Bot.bell),
+    Chapter(Lantern::level, Bot.lantern))

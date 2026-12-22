@@ -180,6 +180,26 @@
       "prompt": "Thousands of small bubbles streaming together from far away and gathering under a bronze bell, rising in a warm swell. Hopeful, underwater.",
       "seconds": 6,
       "gain": -5
+    },
+    "bloom": {
+      "prompt": "A large underwater flower slowly unfolding its wet petals and letting go one big soft bubble. Gentle, magical, muffled.",
+      "seconds": 2,
+      "gain": -5
+    },
+    "kindle": {
+      "prompt": "A small oil lantern flame catching softly: one gentle whoomp and a tiny glassy ring, heard through water. Quiet and warm.",
+      "seconds": 1.2,
+      "gain": -6
+    },
+    "shoal": {
+      "prompt": "A shoal of small fish turning all at once underwater: a quick soft flutter and rush. Muffled.",
+      "seconds": 1.2,
+      "gain": -6
+    },
+    "winch": {
+      "prompt": "A small rusty hand winch turning underwater, ratchet clicking, a rope pulled through a pulley. Muffled.",
+      "seconds": 1.8,
+      "gain": -6
     }
   },
   "music": {

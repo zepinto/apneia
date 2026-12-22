@@ -9,7 +9,7 @@ import kotlin.math.hypot
 class Input(var mx: Float = 0f, var my: Float = 0f, var hold: Boolean = false, var aimX: Float = 0f,
     var aimY: Float = 0f, var tap: Boolean = false, var drop: Boolean = false)
 
-enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH, PIPE, CHIME, WRONG, HISS, WHISPER, GRIND, SPLINTER, SWELL, SLUICE, ICE, SCRAPE, CRACK, ALTAR, TOLL, GATHER }
+enum class Sound { HUG, RELEASE, EXHALE, POP, SPLASH, GASP, STROKE, STEP, STONE, STONE_DROP, DEATH, LOST, END, SNAP, CREAK, GROWL, RUSH, CRUSH, PIPE, CHIME, WRONG, HISS, WHISPER, GRIND, SPLINTER, SWELL, SLUICE, ICE, SCRAPE, CRACK, ALTAR, TOLL, GATHER, BLOOM, KINDLE, SHOAL, WINCH }
 
 /** air is counted in seconds of breath at the surface; depth squeezes it into volume(). */
 class Bubble(var x: Float, var y: Float, var air: Float) {

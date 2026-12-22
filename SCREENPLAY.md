@@ -141,6 +141,32 @@ And a second one.
 
 ---
 
+# PART TWO
+
+## CHAPTER 7: THE LANTERN
+
+**EXT. SHORE, MORNING.** Two of them now. One line of large footprints goes down to the water beside the broken ice, and does not come back. The one who searched for them with a lantern fell in where the ice was broken. The Sister cannot dive again. The Child takes the lantern.
+
+**INT. DROWNED MINE.** No light at all but the one you carry, and **the flame breathes too**: it burns down in half a minute, and drinks from every bubble you hug.
+
+**Riddle 21: Night flowers.** Closed flowers, each with a bubble inside. They open for light. Light buys air, and air buys light. Black weed knots itself across the tunnel in the dark, and draws back from the flame.
+
+**Riddle 22: The pale shoal.** Blind-white fish crowd round the light and fill the only hole. Hang the lantern on a hook and swim on without it, in the dark. On the far side, a winch and a rope bring it after you.
+
+**Riddle 23: Making a day.** A flower as big as a house fills the way out. It opens only for daylight. Two dead lamps hang from the roof: give each one a bubble and a touch of the flame. They burn only as long as their air.
+
+**Closing image:** open water. Boot prints of lead on the lake bed. Far off, the empty diving suit from the dam is walking away, and there is light in its helmet.
+
+## CHAPTER 8: THE WALKER
+
+**EXT. THE LAKE BED.** The suit walks as long as it has air. Whoever is inside does not look round.
+
+## CHAPTER 9: THE DRAIN
+
+**INT./EXT. THE DAM, AND THE VILLAGE.** The last rule goes: the surface does not stay where it is.
+
+---
+
 ## Hidden thread: the twelve breaths
 
 Twelve odd bubbles are hidden off the path. Burst one and a second of the old village escapes: a laugh, a dog, a kettle, a name being called. Each lights one window in the village. Find all twelve and, as the bell rises at the end, the village below is lit.

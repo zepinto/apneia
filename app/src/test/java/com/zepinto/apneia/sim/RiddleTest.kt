@@ -257,4 +257,35 @@ class RiddleTest {
         val r = play(2, Bot.bell[2].dropLast(1) + Wait(30f), Bell.level())
         assertTrue("$r", r.died && r.w.ended < 0f)
     }
+
+    // ---- the Lantern ----
+
+    private fun lantern(cp: Int, vararg s: Step) = play(cp, s.toList(), Lantern.level())
+
+    @Test fun lanternCanBeFinished() {
+        val r = play(0, Bot.lantern.flatten(), Lantern.level())
+        assertTrue(r.toString(), r.w.ended >= 0f)
+        assertEquals(2, r.w.checkpoint)
+    }
+
+    @Test fun eachPartOfTheLanternLeavesBreath() {
+        for (cp in 0..2) { val r = play(cp, Bot.lantern[cp], Lantern.level()); assertTrue("part $cp $r", (r.bot.done || r.w.ended >= 0f) && r.minLungs > 2.5f) }
+    }
+
+    @Test fun theMineIsTooLongForOneBreath() = assertTrue(lantern(0, Go(4f, 1f), Go(25f, 8.6f), Go(70f, 8f), Go(73.5f, 4.9f)).died)
+
+    @Test fun oneFlowerIsNotEnough() =
+        assertTrue(lantern(0, Go(4f, 1f), Go(25f, 8.6f), Wait(0.6f), Go(27f, 7.2f), Hold(true), Go(70f, 7.4f, 60f, 1f), Go(73f, 5.6f, 60f, 0.8f)).let { it.died || it.bot.stuck })
+
+    @Test fun theShoalFollowsTheLight() = assertTrue(lantern(1, Go(76f, 6.9f), Go(86f, 8.5f), Go(95f, 9.2f, 20f)).let { it.w.child.x < 89f })
+
+    @Test fun withoutTheLanternTheWeedStaysShut() =
+        assertTrue(lantern(1, Go(76f, 6.9f), Go(82f, 8f), Hold(true), Hold(false), Wait(1.5f), Go(86f, 8.5f), Go(95f, 9.2f), Go(103f, 7.4f, 20f)).w.child.x < 98f)
+
+    @Test fun oneLampIsNotADay() {
+        val steps = Bot.lantern[2]
+        val i = steps.indexOfFirst { it is Breathe }
+        val r = play(2, steps.take(i + 1) + listOf(Go(106f, 8f), Go(131f, 9.6f), Wait(3f), Go(140f, 9.8f, 8f)), Lantern.level())
+        assertTrue("$r", r.w.child.x < 134f)
+    }
 }
