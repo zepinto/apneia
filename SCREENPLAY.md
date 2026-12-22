@@ -1,6 +1,6 @@
 # APNEIA (working title)
 
-*A silent game in shades of grey. Screenplay, draft 1, for validation.*
+*A silent game in the blue and green of murky water. Screenplay, draft 1, for validation.*
 
 ## Premise
 
@@ -12,7 +12,7 @@ Somebody down there is still breathing.
 
 ## Look and sound
 
-- Black silhouettes in front, grey fog behind, film grain, drifting silt. No colour, ever.
+- Dark silhouettes in front, blue and green mist behind, film grain, drifting silt, swaying weed and shoals of fish. No other colours. (The first look, all grey, can still be chosen on the title screen.)
 - The brightest thing on screen is always air: the surface, a bubble, the round glass of the Child's mask.
 - No text, no dialogue, no meters. Low breath shows as a slowing stroke, a dimming mask, dark closing in from the edges and a heartbeat (sound and vibration).
 - Almost no music. Water, wood, metal, and a bell far away that gets closer with each chapter.

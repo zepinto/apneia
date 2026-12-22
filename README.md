@@ -1,6 +1,6 @@
 # Apneia
 
-A silent, grey underwater puzzle game for Android. The Child holds their breath; a hugged bubble is a second pair of lungs that shrinks as it is breathed.
+A silent, dark blue and green underwater puzzle game for Android. The Child holds their breath; a hugged bubble is a second pair of lungs that shrinks as it is breathed.
 
 The story and the riddles are in [SCREENPLAY.md](SCREENPLAY.md) (spoilers). Test builds are under Releases.
 
