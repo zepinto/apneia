@@ -397,7 +397,9 @@ class Painter(private val deep: Boolean = true) {
 
     // ---- the Child ----
 
-    private class Pose { var netX = 0f; var netY = 0f; var ang = -1.57f; var kick = 0f; val scarfX = FloatArray(8); val scarfY = FloatArray(8); var scarfReady = false }
+    private class Pose { var netX = 0f; var netY = 0f; var ang = -1.57f; var kick = 0f; val scarfX = FloatArray(8); val scarfY = FloatArray(8); var scarfReady = false
+        /** At the surface: floating there, how far lower the body hangs than its middle in the simulation, and how much of the arms is doing the crawl. */
+        var afloat = false; var diving = false; var sink = 0f; var sinkV = 0f; var crawl = 0f; var stroke = 0f }
     private val me = Pose()
     private val other = Pose()
 
@@ -406,6 +408,9 @@ class Painter(private val deep: Boolean = true) {
         val target = when {
             ch.onLand -> -1.57f
             ch.grip -> 1.57f
+            // Along the surface: lying in it, the head a little higher than the feet.
+            pose.afloat && !pose.diving && alive && abs(ch.vx) > 0.35f && ch.vy > -0.9f -> { val a = -0.24f + sin(pose.stroke) * 0.05f; if (ch.vx > 0f) a else -PI.toFloat() - a }
+            pose.afloat && !pose.diving && alive -> -1.57f + ch.facing * 0.16f + sin(t * 1.3f) * 0.04f
             speed > 0.35f && alive -> atan2(ch.vy, ch.vx)
             !alive -> 0.6f
             else -> -1.57f + ch.facing * 0.35f
@@ -417,6 +422,75 @@ class Painter(private val deep: Boolean = true) {
         pose.kick += dt * (if (!alive) 0.3f else 1.6f + speed * 3.4f)
     }
 
+    /** Rings on the water, and drops thrown into the air. */
+    private class Ripple(val x: Float, val level: Float, val size: Float) { var age = 0f }
+    private class Drop(var x: Float, var y: Float, var vx: Float, var vy: Float, val r: Float, val level: Float)
+    private val ripples = ArrayList<Ripple>()
+    private val drops = ArrayList<Drop>()
+    /** The wave a swimmer at the surface makes: its strength, with the sign of the way it goes, where it starts and on which water. */
+    private var wake = 0f; private var wakeX = 0f; private var wakeLevel = 0f
+
+    /** How much the rings lift the water at x. Up is negative. */
+    private fun swell(x: Float, level: Float): Float {
+        var y = 0f
+        for (r in ripples) if (r.level == level) {
+            val d = abs(x - r.x) - r.age * 1.3f
+            if (abs(d) < 1.8f) y -= r.size * minOf(1f, r.age * 5f) * exp(-r.age * 1.8f) * cos(d * 5f) * exp(-d * d * 2.6f)
+        }
+        // The swimmer's own wave: a hump pushed ahead of the head, a hollow along the body, and a train of waves behind.
+        if (abs(wake) > 0.02f && level == wakeLevel) {
+            val d = (x - wakeX) * (if (wake > 0f) 1f else -1f); val a = 0.13f * abs(wake)
+            if (d > 0f) y -= a * exp(-d * d * 9f) else if (d > -7f) y -= a * cos(d * 3.6f) * exp(d * 0.45f)
+        }
+        return y
+    }
+
+    private fun splash(x: Float, level: Float, size: Float, n: Int) {
+        if (ripples.size < 24) ripples += Ripple(x, level, size)
+        repeat(n) { if (drops.size < 60) drops += Drop(x + (rnd.nextFloat() - 0.5f) * 0.5f, level - 0.02f, (rnd.nextFloat() - 0.5f) * 1.7f, -(0.6f + rnd.nextFloat() * 20f * size), 0.012f + rnd.nextFloat() * 0.02f, level) }
+    }
+
+    /** The Child in the water's skin: hangs from it when still, lies in it when swimming, breaks it and slips under. */
+    private fun float(world: World, dt: Float) {
+        val ch = world.child; val p = me
+        val lv = world.levelAt(ch.x, ch.y); val s = ch.y - lv
+        val wet = !ch.onLand && !ch.grip && world.dead < 0f && s > -0.3f
+        val was = p.afloat
+        p.afloat = wet && s < (if (was) 0.42f else 0.3f)
+        p.diving = s > 0.2f && ch.vy > 0.5f
+        if (p.afloat && !was) {
+            // Coming up fast, head and shoulders break through before the water takes them again.
+            if (ch.vy < -0.5f) p.sinkV += ch.vy * 1.1f
+            splash(ch.x + ch.vx * 0.05f, lv, 0.03f + 0.025f * minOf(2.2f, abs(ch.vy)), (4 + 6 * minOf(2.2f, abs(ch.vy))).toInt())
+        } else if (was && wet && ch.vy > 0.5f) { splash(ch.x, lv, 0.07f, 7); puff(ch.x - ch.facing * 0.1f, ch.y + 0.3f, 9) }
+
+        val up = maxOf(0f, -sin(p.ang))
+        val want = when {
+            !wet || s > 1.2f || sin(p.ang) > 0.3f -> 0f
+            p.afloat -> lv - 0.04f - 0.13f * up + 0.47f * up + (if (lv == 0f) wave(ch.x) else sin(t * 2f) * 0.02f) - ch.y
+            // Not breathing yet: then no part of the head is out of the water.
+            else -> maxOf(0f, lv + 0.22f + 0.47f * up - ch.y)
+        }.coerceIn(-0.1f, 0.65f).coerceAtMost(maxOf(0f, world.level.ground.at(ch.x) - 0.25f - ch.y))
+        p.sinkV += ((want - p.sink) * 70f - p.sinkV * 9f) * dt
+        p.sink += p.sinkV * dt
+
+        val fast = p.afloat && abs(ch.vx) > 0.5f && abs(ch.vy) < 0.5f && ch.hug == null
+        p.crawl += ((if (fast) 1f else 0f) - p.crawl) * (1 - exp(-dt * 6f))
+        val push = if (p.afloat) (ch.vx / 2.1f).coerceIn(-1f, 1f) else 0f
+        wake += (push - wake) * (1 - exp(-dt * (if (p.afloat) 2.2f else 4f)))
+        if (p.afloat) { wakeLevel = lv; wakeX = ch.x + (if (wake >= 0f) 0.85f else -0.85f) }
+        val before = p.stroke
+        p.stroke += dt * (1.2f + minOf(2.2f, abs(ch.vx)) * 1.7f)
+        if (p.afloat) {
+            // Each hand that goes in leaves a ring; treading water leaves small ones.
+            if ((before / PI.toFloat()).toInt() != (p.stroke / PI.toFloat()).toInt()) { if (fast) splash(ch.x + ch.facing * 0.6f, lv, 0.028f, 2) else splash(ch.x, lv, 0.016f, 0) }
+        }
+        if (p.stroke > 62.8318f) p.stroke -= 62.8318f
+
+        ripples.forEach { it.age += dt }; ripples.removeAll { it.age > 2.4f }
+        drops.forEach { it.vy += 7f * dt; it.x += it.vx * dt; it.y += it.vy * dt }; drops.removeAll { it.y > it.level + 0.02f }
+    }
+
     private class Mote(var x: Float, var y: Float, val z: Float, val s: Float)
     private val motes = Random(4).let { r -> List(110) { Mote(r.nextFloat() * 30f, r.nextFloat() * 14f, 0.5f + r.nextFloat(), 0.012f + r.nextFloat() * 0.03f) } }
     private class Bead(var x: Float, var y: Float, var r: Float, var life: Float)
@@ -425,7 +499,8 @@ class Painter(private val deep: Boolean = true) {
 
     fun reset(world: World) {
         camX = world.child.x + 2f; camY = world.child.y - 0.6f
-        me.scarfReady = false; other.scarfReady = false; beads.clear()
+        me.scarfReady = false; other.scarfReady = false; beads.clear(); ripples.clear(); drops.clear(); wake = 0f
+        me.sink = 0f; me.sinkV = 0f; me.crawl = 0f; me.afloat = !world.child.onLand && world.child.y - world.levelAt(world.child.x, world.child.y) in -0.3f..0.3f
     }
 
     fun puff(x: Float, y: Float, n: Int) { repeat(n) { beads += Bead(x + (rnd.nextFloat() - 0.5f) * 0.5f, y + (rnd.nextFloat() - 0.5f) * 0.5f, 0.02f + rnd.nextFloat() * 0.05f, 2.5f) } }
@@ -452,6 +527,7 @@ class Painter(private val deep: Boolean = true) {
 
         val speed = hypot(ch.vx, ch.vy)
         move(me, ch, world.dead < 0f, dt); me.netX = ch.x; me.netY = ch.y
+        float(world, dt)
         (world.act as? VillageAct)?.let { move(other, it.ghost, true, dt) }
         (world.act as? DrainAct)?.let { move(other, it.sister, true, dt) }
         (world.act as? BellAct)?.let { a ->
@@ -473,7 +549,7 @@ class Painter(private val deep: Boolean = true) {
         while (i < beads.size) {
             val b = beads[i]
             b.y -= (0.7f + b.r * 9f) * dt; b.x += sin(t * 5f + b.r * 300f) * 0.25f * dt; b.life -= dt
-            if (b.life < 0f || b.y < 0f) beads.removeAt(i) else i++
+            if (b.life < 0f || b.y < world.levelAt(b.x, b.y)) beads.removeAt(i) else i++
         }
     }
 
@@ -491,9 +567,11 @@ class Painter(private val deep: Boolean = true) {
         background(c, world)
         things(c, world)
         for (b in world.bubbles) bubble(c, b, 1f)
+        c.save(); c.translate(0f, me.sink)
         if (world.act !is BellAct || world.ended < 2.6f) child(c, world)
         (world.act as? LanternAct)?.let { carried(c, world, it) }
         (world.act as? WalkerAct)?.let { if (world.dead < 0f && world.ended < 5f) lamp(c, world.child.x - world.child.facing * 0.18f, world.child.y + 0.12f, 1f) }
+        c.restore()
         terrain(c, world)
         if (world.act is BellAct) lid(c)
         streaks(c, world)
@@ -518,6 +596,12 @@ class Painter(private val deep: Boolean = true) {
         if (world.act is IceAct && top < 0f) { fill.color = grey(4, 0.72f); c.drawRect(left, top, right, 0.1f, fill) }
         if (bottom <= 0f) return
         c.drawRect(left, maxOf(0f, top), right, bottom, water)
+        // The crests stand above the still water: they are water too.
+        if (top < 0.5f && world.act !is IceAct && world.act !is BellAct && world.act !is DrainAct) {
+            path.rewind(); path.moveTo(left, 0.02f); var x = left
+            while (x < right + 0.2f) { path.lineTo(x, minOf(0.02f, wave(x) + swell(x, 0f))); x += 0.15f }
+            path.lineTo(x, 0.02f); path.close(); fill.color = if (deep) Color.argb(180, 34, 92, 90) else grey(95, 0.6f); c.drawPath(path, fill)
+        }
         if (world.act is WalkerAct) { fill.color = grey(190, 0.2f); c.drawRect(left, maxOf(0f, top), right, bottom, fill) }
         c.save()
         c.clipRect(left, maxOf(0f, top), right, bottom)
@@ -603,12 +687,12 @@ class Painter(private val deep: Boolean = true) {
             path.rewind()
             var x = left - 0.3f; var first = true
             while (x < right + 0.3f) {
-                val y = wave(x)
+                val y = wave(x) + swell(x, 0f)
                 val hidden = world.level.roofs.any { x > it.xs[0] && x < it.xs.last() } || world.level.ground.at(x) < y - 0.05f ||
                     world.level.masonry.any { it.y0 < -1f && x > it.x0 && x < it.x1 } ||
                     world.level.props.any { it.kind == PropKind.JETTY && x > it.x && x < it.x1 }
                 if (hidden) first = true else { if (first) path.moveTo(x, y) else path.lineTo(x, y); first = false }
-                x += 0.3f
+                x += if ((ripples.isNotEmpty() || abs(wake) > 0.02f) && abs(x - world.child.x) < 8f) 0.1f else 0.3f
             }
             line.color = grey(250, 0.85f); line.strokeWidth = 0.045f
             c.drawPath(path, line)
@@ -620,9 +704,15 @@ class Painter(private val deep: Boolean = true) {
             if (world.act is DrainAct) {
                 // Only where there is water: the ground may stand higher than the surface now.
                 var x = maxOf(left, p.x0 + 0.1f); val end = minOf(right, p.x1 - 0.1f, if (p === world.level.pockets[1]) Drain.WALL_X else p.x1)
-                while (x < end) { val n = minOf(x + 0.3f, end); if (world.level.ground.at(x) > p.level && !(p === world.level.pockets[0] && x > 21.7f && p.level < 7.1f)) c.drawLine(x, p.level, n, p.level, line); x = n }
-            } else c.drawLine(p.x0 + 0.25f, p.level, p.x1 - 0.25f, p.level + sin(t * 2f) * 0.03f, line)
+                while (x < end) { val n = minOf(x + 0.15f, end); if (world.level.ground.at(x) > p.level && !(p === world.level.pockets[0] && x > 21.7f && p.level < 7.1f)) c.drawLine(x, p.level + swell(x, p.level), n, p.level + swell(n, p.level), line); x = n }
+            } else {
+                val a = p.x0 + 0.25f; val b = p.x1 - 0.25f; path.rewind()
+                for (i in 0..40) { val x = a + (b - a) * i / 40f; val y = p.level + sin(t * 2f) * 0.03f * i / 40f + swell(x, p.level); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+                c.drawPath(path, line)
+            }
         }
+        fill.color = grey(240, 0.8f)
+        for (d in drops) c.drawCircle(d.x, d.y, d.r, fill)
     }
 
     private fun wave(x: Float) = sin(x * 1.1f + t * 1.1f) * 0.045f + sin(x * 2.7f - t * 1.7f) * 0.022f
@@ -843,7 +933,7 @@ class Painter(private val deep: Boolean = true) {
         for (leg in 0..1) {
             val p = kick * (if (walk) 1.5f else 1.9f) + leg * PI.toFloat()
             val moving = hypot(ch.vx, ch.vy)
-            val amp = if (walk) minOf(0.5f, moving * 0.4f) else 0.3f
+            val amp = if (walk) minOf(0.5f, moving * 0.4f) else 0.3f - 0.12f * pose.crawl
             val a = sin(p) * amp + if (walk) 0f else 0.1f
             val kneeF = -0.2f - cos(a) * 0.25f; val kneeS = sin(a) * 0.25f
             val b = a - (0.25f + 0.35f * maxOf(0f, sin(p - 1.1f))) * (if (walk) minOf(1f, moving) else 1f)
@@ -875,9 +965,14 @@ class Painter(private val deep: Boolean = true) {
                     else 1.5f + cos(kick * 0.75f + arm * 0.5f) * (if (moving > 0.4f) 1.15f else 0.4f)
                 val ef = 0.22f + cos(a) * 0.2f; val es = 0.02f + sin(a) * 0.2f
                 val b = a - (if (walk) 0.25f else 0.5f)
-                c.drawLine(sx, sy, X(ef, es), Y(ef, es), line)
+                // The crawl: forward, down through the water, and back over it with a high elbow.
+                val q = pose.stroke + arm * PI.toFloat(); val over = maxOf(0f, -sin(q)); val g = q + 0.95f * over - 0.25f * maxOf(0f, sin(q)); val k = if (walk) 0f else pose.crawl
+                fun mix(u: Float, v: Float) = u + (v - u) * k
+                val af = mix(ef, 0.22f + cos(q) * 0.21f); val asd = mix(es, 0.02f + sin(q) * 0.21f)
+                val hf = mix(ef + cos(b) * 0.2f, 0.22f + cos(q) * 0.21f + cos(g) * 0.22f); val hs = mix(es + sin(b) * 0.2f, 0.02f + sin(q) * 0.21f + sin(g) * 0.22f)
+                c.drawLine(sx, sy, X(af, asd), Y(af, asd), line)
                 line.strokeWidth = 0.07f
-                c.drawLine(X(ef, es), Y(ef, es), X(ef + cos(b) * 0.2f, es + sin(b) * 0.2f), Y(ef + cos(b) * 0.2f, es + sin(b) * 0.2f), line)
+                c.drawLine(X(af, asd), Y(af, asd), X(hf, hs), Y(hf, hs), line)
             }
         }
         if (ch.stone) { fill.color = ink; c.drawCircle(X(-0.12f, 0.17f), Y(-0.12f, 0.17f), 0.11f, fill) }
@@ -1189,15 +1284,15 @@ class Painter(private val deep: Boolean = true) {
         // The lantern itself.
         if (world.dead < 0f || a.hung) {
             val ch = world.child
-            val x = if (a.hung) a.lightX else ch.x - ch.facing * 0.18f; val y = if (a.hung) a.lightY - 0.05f else ch.y + 0.12f
+            val x = if (a.hung) a.lightX else ch.x - ch.facing * 0.18f; val y = if (a.hung) a.lightY - 0.05f else ch.y + 0.12f + me.sink
             if (a.flame > 0f) halo(c, x, y + 0.2f, 1.5f + 1.2f * a.flame, 0.45f + 0.35f * a.flame)
         }
     }
 
-    /** After the Child, so that it is never hidden. */
+    /** After the Child, so that it is never hidden. Drawn where the body hangs in the water, hence the sink. */
     private fun carried(c: Canvas, world: World, a: LanternAct) {
         val ch = world.child
-        val x = if (a.hung) a.lightX else ch.x - ch.facing * 0.18f; val y = if (a.hung) a.lightY - 0.05f else ch.y + 0.12f
+        val x = if (a.hung) a.lightX else ch.x - ch.facing * 0.18f; val y = if (a.hung) a.lightY - 0.05f - me.sink else ch.y + 0.12f
         lamp(c, x, y, a.flame)
     }
 

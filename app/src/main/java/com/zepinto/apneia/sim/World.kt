@@ -245,8 +245,12 @@ class World(val level: Level = Shore.level()) {
         if (hug != null) ay -= lift(hug.volume()) * clog
         if (ch.stone) ay += STONE_WEIGHT * clog
         ay -= act.lift
+        // Lungs full of air: resting just under the surface, the Child comes up to it.
+        if (mx == 0f && my == 0f && hug == null && !ch.stone && s < 0.9f) ay -= 2.5f
         flow(ch.x, ch.y, u)
         if (s < 0.15f) ay += 12f * minOf(1.5f, (0.15f - s) / 0.15f)
+        // The water catches whoever falls back into it, unless they mean to dive.
+        if (s < 0.4f && ch.vy > 0f && my < 0.2f && !ch.stone) ay -= ch.vy * 9f
         ch.vx += (ax - (ch.vx - u[0]) * DRAG) * DT
         ch.vy += (ay - (ch.vy - u[1]) * DRAG) * DT
         strokeT += hypot(mx, my) * DT
