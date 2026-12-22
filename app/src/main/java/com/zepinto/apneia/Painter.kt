@@ -22,6 +22,8 @@ import com.zepinto.apneia.sim.Bell
 import com.zepinto.apneia.sim.BellAct
 import com.zepinto.apneia.sim.Dam
 import com.zepinto.apneia.sim.DamAct
+import com.zepinto.apneia.sim.Drain
+import com.zepinto.apneia.sim.DrainAct
 import com.zepinto.apneia.sim.Ice
 import com.zepinto.apneia.sim.IceAct
 import com.zepinto.apneia.sim.Lantern
@@ -270,7 +272,7 @@ class Painter {
         val ch = world.child
         val ending = world.ended
         val end = world.level.vista == Vista.END
-        val ice = world.level.vista == Vista.ICE || world.level.vista == Vista.HALL || end
+        val ice = world.level.vista == Vista.ICE || world.level.vista == Vista.HALL || world.level.vista == Vista.DAWN || end
         val wantH = if (ending >= 0f) (if (ice) 13f else 22f) else 9.5f
         viewH += (wantH - viewH) * (1 - exp(-dt * (if (ending >= 0f) 0.35f else 2f)))
         val k = 1 - exp(-dt * 1.9f)
@@ -279,7 +281,7 @@ class Painter {
         camX += sin(t * 71f) * shake * 0.09f
         camY += sin(t * 83f) * shake * 0.09f
         // Rather water above than black ground below.
-        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) (if (end || world.act is WalkerAct) -1.6f else if (ice) 3f else 6f) else 0f)
+        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) (if (end || world.act is WalkerAct || world.act is DrainAct) -1.6f else if (ice) 3f else 6f) else 0f)
         if (ending < 0f && ch.y > 0f) wantY = minOf(wantY, maxOf(world.level.ground.at(camX), ch.y + 0.4f) + 1.9f - viewH / 2)
         // Room for whoever walks above.
         if (ending < 0f && world.act is IceAct && ch.x > 94f && ch.x < 119f) wantY -= 1.3f
@@ -288,6 +290,7 @@ class Painter {
         val speed = hypot(ch.vx, ch.vy)
         move(me, ch, world.dead < 0f, dt); me.netX = ch.x; me.netY = ch.y
         (world.act as? VillageAct)?.let { move(other, it.ghost, true, dt) }
+        (world.act as? DrainAct)?.let { move(other, it.sister, true, dt) }
         (world.act as? BellAct)?.let { a ->
             move(other, a.sister, true, dt)
             // The thread of breath from the crack.
@@ -335,7 +338,7 @@ class Painter {
         murk(c, world)
         motes(c)
         (world.act as? LanternAct)?.let { night(c, world, it) }
-        if (world.child.y > 1f && world.ended < 1f && world.act !is BellAct && world.act !is LanternAct) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(26f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
+        if (world.child.y > 1f && world.ended < 1f && world.act !is BellAct && world.act !is LanternAct && world.act !is DrainAct) drawLayer(c, front, world.level.ground.at(camX).coerceAtMost(26f), 3.4f, 1f - world.ended.coerceAtLeast(0f))
         c.restore()
         post(c, world, fade, dim)
     }
@@ -429,7 +432,7 @@ class Painter {
     }
 
     private fun surface(c: Canvas, world: World, open: Boolean) {
-        if (top < 0.5f && bottom > -0.5f && world.act !is IceAct && world.act !is BellAct) {
+        if (top < 0.5f && bottom > -0.5f && world.act !is IceAct && world.act !is BellAct && world.act !is DrainAct) {
             path.rewind()
             var x = left - 0.3f; var first = true
             while (x < right + 0.3f) {
@@ -447,7 +450,11 @@ class Painter {
         }
         for (p in world.level.pockets) if (p.x1 > left && p.x0 < right) {
             line.color = grey(245, 0.8f); line.strokeWidth = 0.035f
-            c.drawLine(p.x0 + 0.25f, p.level, p.x1 - 0.25f, p.level + sin(t * 2f) * 0.03f, line)
+            if (world.act is DrainAct) {
+                // Only where there is water: the ground may stand higher than the surface now.
+                var x = maxOf(left, p.x0 + 0.1f); val end = minOf(right, p.x1 - 0.1f, if (p === world.level.pockets[1]) Drain.WALL_X else p.x1)
+                while (x < end) { val n = minOf(x + 0.3f, end); if (world.level.ground.at(x) > p.level) c.drawLine(x, p.level, n, p.level, line); x = n }
+            } else c.drawLine(p.x0 + 0.25f, p.level, p.x1 - 0.25f, p.level + sin(t * 2f) * 0.03f, line)
         }
     }
 
@@ -474,6 +481,7 @@ class Painter {
 
     private fun things(c: Canvas, world: World) {
         val lv = world.level
+        (world.act as? DrainAct)?.let { dry(c, world, it) }
         fill.color = black
         for (k in trees) if (k.x1 > left && k.x0 < right) c.drawPath(k.path, fill)
         for (p in lv.props) {
@@ -1088,6 +1096,105 @@ class Painter {
         suit(c, x, y, 1.7f, 1f, s, 0.95f, 1f)
     }
 
+    // ---- the Drain ----
+
+    /** All the lost breaths found, in every chapter. */
+    var breaths = 0
+
+    /** Air where the water was: the sky comes down to wherever the surface is now. */
+    private fun dry(c: Canvas, world: World, a: DrainAct) {
+        val hall = a.hall
+        if (left < hall.x1) {
+            fill.color = grey(120, 0.55f); c.drawRect(maxOf(left, -4f), 0.2f, minOf(right, hall.x1), hall.level, fill)
+            for (k in 0..2) { fill.color = grey(230, 0.08f); c.drawRect(5f + k, 0.2f, 13f - k, hall.level, fill) }
+        }
+        for ((p, base) in listOf(a.pool to 11f, world.level.pockets[2] to 11.5f)) {
+            val x0 = maxOf(left, p.x0); val x1 = minOf(right, p.x1); val y1 = minOf(bottom, p.level)
+            if (x1 <= x0 || y1 <= top) continue
+            c.save(); c.clipRect(x0, top, x1, y1)
+            c.save(); c.translate(0f, base); c.scale(1f, 1.5f); c.drawRect(left, (top - base) / 1.5f, right, (y1 - base) / 1.5f + 1f, sky); c.restore()
+            // Hills, and the light that is coming.
+            halo(c, 150f + (camX - 150f) * 0.8f, 8.5f, 20f, 0.55f)
+            for (k in 0..1) {
+                fill.color = grey(60 - k * 26, 0.45f); path.rewind(); path.moveTo(x0, 40f)
+                var x = x0; val par = 0.8f - k * 0.25f
+                while (x < x1 + 0.6f) { val u = x - camX * par; path.lineTo(x, 6.8f + k * 1.8f - sin(u * 0.2f + k) * 1.1f - sin(u * 0.53f + 1f) * 0.4f); x += 0.6f }
+                path.lineTo(x1, 40f); path.close(); c.drawPath(path, fill)
+            }
+            c.restore()
+        }
+        val gr = Drain.ground
+        // The village, dry. A window for each breath that was found.
+        var n = 0
+        for (k in 0..5) {
+            val hx = 106f + k * 6.4f; val y = gr.at(hx) + 0.4f; val tall = 2.6f + hash(k, 3) * 1.1f; val wide = 1.9f + hash(k, 4) * 0.5f
+            val near = a.broken && hx > left - 4f && hx < right + 4f
+            if (near) { fill.color = grey(26); path.rewind(); path.moveTo(hx - wide, y); path.lineTo(hx - wide, y - tall); path.lineTo(hx - wide - 0.4f, y - tall); path.lineTo(hx, y - tall - 1.9f); path.lineTo(hx + wide + 0.4f, y - tall); path.lineTo(hx + wide, y - tall); path.lineTo(hx + wide, y); path.close(); c.drawPath(path, fill) }
+            for (q in 0..2) {
+                val lit = n++ < breaths; if (!near) continue
+                val wx = hx - 1.35f + q * 1f; val wy = y - tall + (if (q == 1) -0.5f else 0.5f)
+                if (lit) halo(c, wx + 0.33f, wy + 0.4f, 1.7f, 0.7f)
+                fill.color = grey(if (lit) 255 else 70); c.drawRect(wx, wy, wx + 0.65f, wy + 0.8f, fill)
+                line.color = grey(20); line.strokeWidth = 0.05f; c.drawLine(wx + 0.32f, wy, wx + 0.32f, wy + 0.8f, line)
+            }
+        }
+        // The rowing boat from the first day, on dry land.
+        if (left < 147f && right > 139f) { c.save(); c.rotate(-14f, 142f, gr.at(142f)); val y = gr.at(142f) + 0.1f; fill.color = grey(16); path.rewind(); path.moveTo(139.9f, y - 1f); path.quadTo(140.2f, y, 141.2f, y); path.lineTo(143.2f, y); path.quadTo(144f, y - 0.1f, 144.4f, y - 1.1f); path.close(); c.drawPath(path, fill); c.restore() }
+        if (left < 24f) {
+            val x = Drain.PEDAL_X; val y = gr.at(x) - (if (a.pedal) 0.02f else 0.22f)
+            halo(c, x, y, 1.9f, if (a.pedal) 0.55f else 0.35f)
+            fill.color = black; c.drawRect(x - 1f, y - 0.1f, x + 1f, y + 0.3f, fill)
+            line.color = grey(if (a.pedal) 240 else 160, 0.85f); line.strokeWidth = 0.05f; c.drawLine(x - 1f, y - 0.1f, x + 1f, y - 0.1f, line)
+            line.color = black; line.strokeWidth = 0.1f; c.drawLine(x + 1.6f, 0.4f, x + 1.6f, gr.at(x + 1.6f), line); c.drawLine(x + 1f, y, x + 1.6f, y - 0.5f, line)
+        }
+        if (left < 60f && right > 50f) {
+            val x = Drain.CRANK_X; val y = 9.7f
+            halo(c, x, y, 1.6f, 0.35f)
+            fill.color = black; c.drawRect(x - 0.12f, y, x + 0.12f, gr.at(x) + 0.2f, fill)
+            line.color = black; line.strokeWidth = 0.13f; c.drawCircle(x, y, 0.62f, line)
+            for (k in 0..2) { val g = k * 1.047f + a.crank; c.drawLine(x - cos(g) * 0.62f, y - sin(g) * 0.62f, x + cos(g) * 0.62f, y + sin(g) * 0.62f, line) }
+            line.color = grey(190, 0.6f); line.strokeWidth = 0.03f; c.drawCircle(x, y, 0.7f, line)
+        }
+        if (a.cat.mood != Catfish.Mood.GONE && a.cat.x > left - 14f && a.cat.x < right + 14f) {
+            c.save(); if (a.stranded && a.cat.mood == Catfish.Mood.REST) c.rotate(sin(t * 0.8f) * 0.6f + 2f, a.cat.x, a.cat.y)
+            catfish(c, a.cat); c.restore()
+        }
+        // The last wall of the dam.
+        val wx = Drain.WALL_X
+        if (left < wx + 12f && right > wx - 2f) {
+            if (!a.broken) {
+                fill.color = black; c.drawRect(wx, 4.4f, wx + 1.6f, 12.6f, fill)
+                line.color = grey(150, 0.7f); line.strokeWidth = 0.04f
+                path.rewind(); path.moveTo(wx + 0.02f, 7.4f); path.lineTo(wx + 0.5f, 8.2f); path.lineTo(wx + 0.25f, 9f); path.lineTo(wx + 0.8f, 9.8f); path.lineTo(wx + 0.1f, 10.8f); path.moveTo(wx + 0.25f, 9f); path.lineTo(wx + 1.2f, 8.7f); path.moveTo(wx + 0.8f, 9.8f); path.lineTo(wx + 1.4f, 10.3f); c.drawPath(path, line)
+                halo(c, wx + 0.3f, 9.2f, 1.6f, 0.3f)
+            } else {
+                fill.color = black
+                for (k in 0 until 16) {
+                    val f = minOf(a.since, 5f); val px = wx + 0.5f + (1f + hash(k, 1) * 9f) * (1 - exp(-f * 1.5f)); val fl = gr.at(px)
+                    val py = minOf(fl - 0.05f, 5f + hash(k, 2) * 6.5f + f * f * 2.2f); val s = 0.2f + hash(k, 3) * 0.35f; c.drawRect(px - s, py - s * 0.7f, px + s, py + s * 0.7f, fill)
+                }
+            }
+        }
+        // Water rushing out through the gap.
+        if (a.broken && a.since < 7f) for (k in 0 until 40) {
+            var q = hash(k, 8) + t * 1.4f; q -= Math.floor(q.toDouble()).toFloat()
+            line.color = grey(235, 0.5f * (1f - a.since / 7f) * (1f - q)); line.strokeWidth = 0.05f; val y = 8f + hash(k, 9) * 3f; c.drawLine(wx + q * 16f, y + q * q, wx + q * 16f + 1.1f, y + q * q + 0.1f, line)
+        }
+        // They are waiting.
+        if (right > 142f) {
+            val e = world.ended; val s = a.sister
+            val ox = Drain.SISTER_X + 2.4f; val oy = gr.at(ox)
+            suit(c, ox, oy, 0.95f, -1f, 0.15f, 1f, 1f, 1f, true); lamp(c, ox - 0.62f, oy - 1.35f, 1f); halo(c, ox - 0.62f, oy - 1.05f, 1.5f, 0.45f)
+            figure(c, s, other, 0.75f, black, true)
+            if (e >= 0f) { val ch = world.child; val m = minOf(1f, e / 0.8f); line.color = black; line.strokeWidth = 0.08f; val mx = (ch.x + s.x) / 2; val my = ch.y - 0.05f
+                c.drawLine(ch.x + 0.05f, ch.y - 0.3f, ch.x + (mx - ch.x) * m, my, line); c.drawLine(s.x - 0.05f, s.y - 0.3f, s.x + (mx - s.x) * m, my, line)
+                // Three breaths in the cold air, and nobody counts them.
+                for ((i, bx) in floatArrayOf(ch.x + 0.25f, s.x - 0.25f, ox - 0.3f).withIndex()) { val b = (e + 4f - i * 1.1f) % 4f; if (e > 2f + i && b < 3f) for (q in 0..5)
+                    halo(c, bx + (if (i == 0) 1f else -1f) * b * 0.25f + (hash(q, i) - 0.5f) * 0.4f * b, (if (i == 2) oy - 2f else ch.y - 0.7f) - b * 0.3f, 0.12f + b * 0.24f, 0.32f * (1f - b / 3f)) }
+            }
+        }
+    }
+
     // ---- the Walker ----
 
     private fun gorge(c: Canvas, world: World, a: WalkerAct) {
@@ -1687,6 +1794,8 @@ class Painter {
         grain.shader.setLocalMatrix(grainMatrix)
         c.drawRect(0f, 0f, w, h, grain)
         (world.act as? BellAct)?.let { ending(c, world) }
+        // The sun comes up.
+        if (world.act is DrainAct && world.ended > 9f) { fill.color = grey(255, 0.85f * ((world.ended - 9f) / 11f).coerceIn(0f, 1f)); c.drawRect(0f, 0f, w, h, fill) }
         val f = maxOf(fade, dim, if (world.dead > 1.4f) (world.dead - 1.4f) else 0f)
         if (f > 0f) { fill.color = grey(0, f); c.drawRect(0f, 0f, w, h, fill) }
     }

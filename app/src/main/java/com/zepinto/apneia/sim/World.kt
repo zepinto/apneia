@@ -126,7 +126,7 @@ class World(val level: Level = Shore.level()) {
             return
         }
         var mx = input.mx; var my = input.my
-        if (ended >= 0f) { ended += DT; if (level.vista == Vista.ICE || level.vista == Vista.HALL) { mx = 0f; my = -0.3f } else if (level.vista == Vista.END) { mx = 0f; my = 0f } else { mx = 0.45f; my = 0.05f } }
+        if (ended >= 0f) { ended += DT; if (level.vista == Vista.ICE || level.vista == Vista.HALL) { mx = 0f; my = -0.3f } else if (level.vista == Vista.END || level.vista == Vista.DAWN) { mx = 0f; my = 0f } else { mx = 0.45f; my = 0.05f } }
         val m = hypot(mx, my)
         if (m > 1f) { mx /= m; my /= m }
         if (abs(mx) > 0.15f) child.facing = if (mx > 0) 1f else -1f

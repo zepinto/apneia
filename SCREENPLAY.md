@@ -171,7 +171,23 @@ And a second one.
 
 ## CHAPTER 9: THE DRAIN
 
-**INT./EXT. THE DAM, AND THE VILLAGE.** The last rule goes: the surface does not stay where it is.
+**INT./EXT. THE DAM, AND THE VILLAGE.** The last rule goes: the surface does not stay where it is. And at the end there is none.
+
+### Riddle 27: The pedal
+
+*See:* a flooded hall, a wide iron pedal on the floor, and beyond it a low tunnel full of weed, too long for one breath. *Learn:* standing on the pedal lets the water out; stepping off lets it back in. *Solve:* the pedal wants a weight that stays. Leave a stone on it, wait for the water to go, and walk through the tunnel among the standing weed.
+
+### Riddle 28: The stranded one
+
+*See:* a muddy pool, almost dry. The catfish lies across the way, on its side, hardly breathing. Behind it stands the last wall of the dam, cracked. *Learn:* the wheel on the bank brings water back for as long as it is turned, and then the pool slowly empties again. *Solve:* fill the pool. The catfish lifts, rights itself, and lets the Child swim over. It still charges at the sound of breath, so let one go beside the crack. This time it does not come back. It goes out with the lake.
+
+### Riddle 29: The walk
+
+There is no riddle. There is no water. The Child walks through the village, past the houses. One window is lit for every lost breath that was found. The apple trees. The rowing boat, on dry land. On the hill the Sister is waiting, and the old man with the lantern.
+
+Hold, as the game has taught all along. This time it is a hand.
+
+Three breaths show in the cold air, and nobody counts them. The sun comes up.
 
 ---
 

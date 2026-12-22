@@ -322,4 +322,29 @@ class RiddleTest {
         repeat(120 * 3) { w.step(Input()) }
         assertTrue("${w.child.x}", w.dead < 0f && w.child.x > 15f)
     }
+
+    // ---- the Drain ----
+
+    private fun drain(cp: Int, vararg s: Step) = play(cp, s.toList(), Drain.level())
+
+    @Test fun drainCanBeFinished() {
+        val r = play(0, Bot.drain.flatten(), Drain.level())
+        assertTrue(r.toString(), r.w.ended >= 0f)
+        assertEquals(2, r.w.checkpoint)
+    }
+
+    @Test fun eachPartOfTheDrainLeavesBreath() {
+        for (cp in 0..2) { val r = play(cp, Bot.drain[cp], Drain.level()); assertTrue("part $cp $r", (r.bot.done || r.w.ended >= 0f) && r.minLungs > 2.5f) }
+    }
+
+    @Test fun drainTunnelIsTooLongUnderWater() = assertTrue(drain(0, Go(20f, 8.4f), Go(53f, 8.4f)).died)
+
+    @Test fun drainPedalComesBackUp() = assertTrue(drain(0, Go(13.6f, 8.9f), Hold(true), Wait(8f), Hold(false), Go(53f, 8.4f)).let { it.died || it.bot.stuck })
+
+    @Test fun drainStrandedCatfishBlocksTheWay() = assertTrue(drain(1, Go(90f, 10f, 40f)).w.child.x < 63f)
+
+    @Test fun drainWallNeedsTheCatfish() {
+        val steps = Bot.drain[1]; val i = steps.indexOf(Tap)
+        assertTrue(play(1, steps.take(i) + Wait(3f) + Go(97f, 10.8f, 20f), Drain.level()).w.child.x < 92f)
+    }
 }

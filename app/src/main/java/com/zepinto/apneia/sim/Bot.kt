@@ -125,6 +125,14 @@ class Bot(private val steps: List<Step>) {
                 Wait(2.6f), Until(9f, { w -> floatArrayOf(w.suit.x - 0.9f, 22.6f) }, { it.suit.air <= 0f && hypot(it.child.x - it.suit.x, 0f) < 1.4f }), *drink(73.6f).toTypedArray(), Until(9f, { floatArrayOf(77f, 21.8f) }, { it.suit.gate >= 1f }), Go(83.4f, 21.8f), Hold(true), Hold(false), Go(85.6f, 20.5f), Go(88f, 17.7f), Breathe),
             fetch + fetch + fetch + fetch + fetch + fetch + listOf<Step>(Go(101.2f, 22.6f), Hold(true), Until(20f, { null }, { it.ended >= 0f })))
 
+        /** Along the surface, wherever it is. */
+        private fun float(x: Float) = Until(30f, { w -> floatArrayOf(x, w.levelAt(w.child.x, w.child.y) + 0.15f) }, { w -> kotlin.math.abs(w.child.x - x) < 0.5f && w.child.breathing })
+        val drain = listOf(
+            listOf(Go(4.4f, 8.4f), Hold(true), Hold(false), Go(13.6f, 8.6f), Drop, Until(20f, { null }, { it.levelAt(it.child.x, it.child.y) > 9.8f }), Go(53.4f, 9.2f)),
+            listOf(Go(55f, 9.8f), Hold(true), Until(20f, { null }, { (it.act as DrainAct).pool.level <= Drain.FULL + 0.05f }), Hold(false), float(60f), Breathe, float(83f), Breathe, Go(89f, 10f), Tap, float(86.5f),
+                Until(20f, { null }, { (it.act as DrainAct).broken && it.child.onLand }), Go(97f, 10.8f)),
+            listOf(Go(146.2f, 7f, 90f), Hold(true)))
+
         private val pick = listOf(Hold(true), Hold(false))
         val orchard = listOf(
             listOf(Go(29f, 0.1f), Breathe),

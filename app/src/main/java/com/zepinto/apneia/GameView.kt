@@ -70,9 +70,9 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
 
     private fun remember() {
         for (i in world.lostTaken.indices) if (world.lostTaken[i]) lost = lost or (1 shl (chapter * 2 + i))
-        prefs.edit().putInt("lost", lost).apply(); painter.lights = Integer.bitCount(lost and 0xFFF)
+        prefs.edit().putInt("lost", lost).apply(); painter.lights = Integer.bitCount(lost and 0xFFF); painter.breaths = Integer.bitCount(lost)
     }
-    private fun recall() { for (i in world.lostTaken.indices) world.lostTaken[i] = lost shr (chapter * 2 + i) and 1 == 1; painter.lights = Integer.bitCount(lost and 0xFFF) }
+    private fun recall() { for (i in world.lostTaken.indices) world.lostTaken[i] = lost shr (chapter * 2 + i) and 1 == 1; painter.lights = Integer.bitCount(lost and 0xFFF); painter.breaths = Integer.bitCount(lost) }
 
     private fun load(ch: Int, cp: Int) { chapter = ch; world = World(chapters[ch].level()); recall(); world.respawn(cp, true); painter.reset(world) }
 
