@@ -30,7 +30,9 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
     private var lost = 0
     private val places = chapters.map { it.bot.size }
     private var world = World(chapters[chapter].level())
-    private val painter = Painter()
+    /** The blue and green look, or the grey one. */
+    private var deep = prefs.getBoolean("deep", true)
+    private var painter = Painter(deep)
     private val input = Input()
     private val dp = resources.displayMetrics.density
     private var title = true
@@ -80,6 +82,14 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
         if (ch < topChapter || (ch == topChapter && place <= topPlace)) return
         topChapter = ch; topPlace = place
         prefs.edit().putInt("chapter", ch).putInt("reached", place).apply()
+    }
+
+    /** The title's upper right corner changes the look. */
+    private fun lookX() = width - 44 * dp
+    private fun lookY() = 44 * dp
+    private fun changeLook() {
+        deep = !deep; prefs.edit().putBoolean("deep", deep).apply()
+        painter = Painter(deep); recall(); painter.reset(world); blackIn = 1f
     }
 
     private fun begin(ch: Int, cp: Int) {
@@ -176,6 +186,12 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
             val a = titleFade * (1 - blackIn)
             text.textSize = height * 0.17f; text.letterSpacing = 0.42f; text.alpha = (235 * a).toInt()
             c.drawText("APNEIA", width / 2f + text.textSize * 0.2f, height * 0.4f, text)
+            // Half full: there is another look.
+            ring.strokeWidth = 1.5f * dp; ring.alpha = (170 * a).toInt()
+            c.drawCircle(lookX(), lookY(), 11 * dp, ring)
+            ring.style = Paint.Style.FILL
+            c.drawArc(lookX() - 7 * dp, lookY() - 7 * dp, lookX() + 7 * dp, lookY() + 7 * dp, if (deep) 90f else 270f, 180f, true, ring)
+            ring.style = Paint.Style.STROKE
             if (topChapter + topPlace > 0) for (d in dots) {
                 val latest = d.chapter == topChapter && d.place == topPlace
                 ring.strokeWidth = 1.5f * dp; ring.style = Paint.Style.STROKE
@@ -214,6 +230,7 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                 if (title) {
                     if (blackIn > 0.4f) return true
                     val y = e.getY(i)
+                    if (hypot(e.getX(i) - lookX(), y - lookY()) < 30 * dp) { changeLook(); return true }
                     val dot = dots.filter { open(it) }.minByOrNull { abs(e.getX(i) - dotX(it)) }?.takeIf { topChapter + topPlace > 0 && hypot(e.getX(i) - dotX(it), y - height * 0.8f) < 24 * dp }
                     if (dot != null) begin(dot.chapter, dot.place) else { title = false; idle = 0f }
                     return true

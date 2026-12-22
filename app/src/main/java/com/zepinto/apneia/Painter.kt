@@ -50,7 +50,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Draws the world in shades of grey. Everything is generated here: there are no image files. */
-class Painter {
+/** deep: the blue and green look, with weed and fish. Otherwise the first, grey one. */
+class Painter(private val deep: Boolean = true) {
     var camX = 3f
     var camY = -1f
     /** Metres of world from top to bottom of the screen. */
@@ -72,8 +73,21 @@ class Painter {
     private val tile = Paint(Paint.FILTER_BITMAP_FLAG)
     private val path = Path()
     private val rect = RectF()
-    private val black = Color.rgb(4, 4, 4)
-    private fun grey(v: Int, a: Float = 1f) = Color.argb((a.coerceIn(0f, 1f) * 255).toInt(), v, v, v)
+    /** What each grey becomes: blue where it is dark, green where the light comes in. */
+    private val tones = IntArray(256) { v ->
+        if (!deep) Color.rgb(v, v, v) else {
+            val at = intArrayOf(0, 6, 44, 70, 104, 150, 196, 255)
+            val r = intArrayOf(1, 2, 5, 8, 17, 58, 138, 230); val g = intArrayOf(6, 12, 42, 68, 104, 156, 208, 252); val b = intArrayOf(12, 19, 64, 90, 116, 146, 182, 238)
+            var i = 0; while (v > at[i + 1]) i++
+            val f = (v - at[i]) / (at[i + 1] - at[i]).toFloat()
+            fun mix(q: IntArray) = (q[i] + (q[i + 1] - q[i]) * f).toInt()
+            Color.rgb(mix(r), mix(g), mix(b))
+        }
+    }
+    private fun faded(rgb: Int, a: Float) = (rgb and 0xFFFFFF) or ((a.coerceIn(0f, 1f) * 255).toInt() shl 24)
+    private fun grey(v: Int, a: Float = 1f) = faded(tones[v.coerceIn(0, 255)], a)
+    private val black = grey(4)
+    private val leaf = if (deep) Color.rgb(3, 27, 27) else black
 
     private val water = Paint().apply {
         shader = LinearGradient(0f, 0f, 0f, 30f, intArrayOf(grey(196), grey(150), grey(104), grey(70), grey(44)),
@@ -107,7 +121,7 @@ class Painter {
 
     // ---- soft silhouettes behind and in front of the scene ----
 
-    private class Layer(val bmp: Bitmap, val par: Float, val wide: Float, val tall: Float, val alpha: Float)
+    private class Layer(val bmp: Bitmap, val par: Float, val wide: Float, val tall: Float, val alpha: Float, val ink: Int)
 
     private fun layer(seed: Int, par: Float, blur: Float, alpha: Float, front: Boolean): Layer {
         val wide = 44f; val tall = 22f; val px = 18f
@@ -115,7 +129,8 @@ class Painter {
         val c = Canvas(b)
         c.scale(px, px)
         val r = Random(seed.toLong())
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL) }
+        val ink = if (!deep) Color.BLACK else if (front) grey(3) else Color.rgb(0, 30, 40)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL) }
         val s = Paint(p).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
         val hill = Path()
         val f = FloatArray(4) { r.nextFloat() * 6.28f }
@@ -136,7 +151,22 @@ class Painter {
             val bx = r.nextFloat() * wide
             branch(bx, hy(bx) + 0.5f, -1.57f + (r.nextFloat() - 0.5f) * 0.35f, 2.2f + r.nextFloat() * 3f, 0.25f + r.nextFloat() * 0.35f, if (front) 1 else 4)
         }
-        return Layer(b, par, wide, tall, alpha)
+        // Weed between the drowned trees.
+        if (deep) repeat(if (front) 12 else 34) {
+            val bx = r.nextFloat() * wide; val by = hy(bx) + 0.4f; val len = (if (front) 1.5f else 2.5f) + r.nextFloat() * (if (front) 2f else 6f); val ph = r.nextFloat() * 6f
+            var s0 = 0f
+            while (s0 < len) {
+                val s1 = s0 + 0.4f
+                val xa = bx + sin(ph + s0 * 0.7f) * 0.35f; val xb = bx + sin(ph + s1 * 0.7f) * 0.35f
+                val side = if ((s0 / 0.4f).toInt() % 2 == 0) 1f else -1f
+                for (o in -1..1) {
+                    s.strokeWidth = 0.13f; c.drawLine(xa + o * wide, by - s0, xb + o * wide, by - s1, s)
+                    s.strokeWidth = 0.17f; c.drawLine(xb + o * wide, by - s1, xb + side * 0.55f * (1f - 0.5f * s0 / len) + o * wide, by - s1 - 0.35f, s)
+                }
+                s0 = s1
+            }
+        }
+        return Layer(b, par, wide, tall, alpha, ink)
     }
 
     private val back = listOf(layer(3, 0.25f, 0.5f, 0.20f, false), layer(8, 0.45f, 0.28f, 0.34f, false), layer(21, 0.7f, 0.14f, 0.5f, false))
@@ -144,7 +174,7 @@ class Painter {
 
     private fun drawLayer(c: Canvas, l: Layer, floor: Float, deepen: Float, strength: Float = 1f) {
         tile.alpha = (l.alpha * strength * 255).toInt()
-        fill.color = grey(0, l.alpha * strength)
+        fill.color = faded(l.ink, l.alpha * strength)
         val off = camX * (1 - l.par)
         val yb = camY + (floor + 2.2f - camY) * (0.45f + 0.55f * l.par) + deepen
         var i = Math.floor(((left - off) / l.wide).toDouble()).toInt()
@@ -170,7 +200,8 @@ class Painter {
     private fun build(world: World) {
         val lv = world.level
         built = lv
-        chunks.clear(); blades.clear(); trees.clear(); masonry.clear()
+        chunks.clear(); blades.clear(); trees.clear(); masonry.clear(); plants.clear()
+        if (deep) sow(world)
         for (s in lv.masonry) {
             val q = Path(); q.moveTo(s.pts[0], s.pts[1])
             for (i in 1 until s.pts.size / 2) q.lineTo(s.pts[2 * i], s.pts[2 * i + 1])
@@ -230,6 +261,138 @@ class Painter {
                 x += 2.6f + r.nextFloat() * 3f
             }
         }
+    }
+
+    // ---- weed and fish, only to look at ----
+
+    /** kind 0: kelp, 1: a fan, 2: eelgrass, 3: bulbs. far: 0 near, 1 lost in the mist. */
+    private class Plant(val x: Float, val y: Float, val len: Float, val phase: Float, val kind: Int, val far: Float)
+    private val plants = ArrayList<Plant>()
+
+    private fun sow(world: World) {
+        if (world.act is DrainAct) return
+        val lv = world.level; val r = Random(41)
+        var x = lv.ground.xs[0] + 1f
+        while (x < lv.ground.xs.last() - 1f) {
+            val y = lv.ground.at(x)
+            val roof = lv.roofs.filter { x > it.xs[0] && x < it.xs.last() }.maxOfOrNull { it.at(x) } ?: 0f
+            val room = y - maxOf(0f, roof, lv.pockets.filter { x > it.x0 - 0.6f && x < it.x1 + 0.6f }.maxOfOrNull { it.level } ?: 0f)
+            val indoors = lv.props.any { (it.kind == PropKind.ROOM || it.kind == PropKind.CHURCH || it.kind == PropKind.GALLERY) && x > it.x - 0.5f && x < it.x1 + 0.5f }
+            val grove = sin(x * 0.31f + 1f) + sin(x * 0.13f)
+            // Never where weed holds the Child back: that must stay easy to tell apart.
+            if (room > 1.6f && !indoors && abs(lv.ground.at(x + 0.3f) - y) < 0.4f && !lv.inSlow(x, y - 0.3f) && !lv.inside(x, y - 0.5f) && r.nextFloat() < 0.75f + 0.3f * grove) {
+                val q = r.nextFloat(); val kind = if (q < 0.42f) 0 else if (q < 0.65f) 1 else if (q < 0.88f) 2 else 3
+                val tall = when (kind) { 0 -> 2f + r.nextFloat() * 4.5f; 1 -> 0.6f + r.nextFloat() * 1f; 2 -> 1f + r.nextFloat() * 1.8f; else -> 0.8f + r.nextFloat() * 1.4f }
+                plants += Plant(x, y + 0.15f, minOf(tall, room * 0.75f), r.nextFloat() * 6f, kind, r.nextFloat())
+            }
+            x += 0.18f + r.nextFloat() * 0.42f
+        }
+        plants.sortByDescending { it.far }
+    }
+
+    private fun weed(c: Canvas) {
+        for (p in plants) {
+            if (p.x < left - 2f || p.x > right + 2f || p.y < top || p.y - p.len > bottom) continue
+            val ink = Color.argb((255 * (0.88f - 0.45f * p.far)).toInt(), (4 + 12 * p.far).toInt(), (40 + 48 * p.far).toInt(), (40 + 40 * p.far).toInt())
+            fun bend(s: Float) = sin(t * 0.7f + p.phase + p.x * 0.2f - s * 0.8f) * 0.09f * s + sin(p.phase) * 0.08f * s
+            line.color = ink; fill.color = ink; path.rewind()
+            when (p.kind) {
+                0 -> {
+                    var s = 0f; var side = 1f
+                    path.moveTo(p.x, p.y)
+                    while (s < p.len) { s += 0.34f; path.lineTo(p.x + bend(s), p.y - s) }
+                    line.strokeWidth = 0.055f; c.drawPath(path, line); path.rewind()
+                    s = 0.3f
+                    while (s < p.len) {
+                        val x = p.x + bend(s); val y = p.y - s; val l = 0.78f * (1f - 0.5f * s / p.len); val f = sin(t * 1.1f + p.phase + s * 2f) * 0.07f
+                        path.moveTo(x, y); path.quadTo(x + side * l * 0.45f, y - 0.34f + f, x + side * l, y - 0.26f + f * 2f); path.quadTo(x + side * l * 0.5f, y - 0.0f + f, x, y)
+                        side = -side; s += 0.24f
+                    }
+                    c.drawPath(path, fill)
+                }
+                1 -> {
+                    for (k in -4..4) {
+                        val a = k * 0.24f + sin(t * 0.6f + p.phase) * 0.05f; val l = p.len * (1f - 0.05f * abs(k))
+                        path.moveTo(p.x, p.y); path.quadTo(p.x + sin(a) * l * 0.4f, p.y - l * 0.6f, p.x + sin(a) * l, p.y - cos(a) * l)
+                    }
+                    line.strokeWidth = 0.05f; c.drawPath(path, line)
+                }
+                2 -> {
+                    for (k in 0 until 7) {
+                        val l = p.len * (0.6f + 0.4f * hash(k, p.x.toInt())); val x = p.x + (k - 3) * 0.09f; val e = x + bend(l) * 1.6f + (k - 3) * 0.07f
+                        path.moveTo(x - 0.035f, p.y); path.quadTo(x - 0.035f, p.y - l * 0.6f, e, p.y - l); path.quadTo(x + 0.035f, p.y - l * 0.6f, x + 0.035f, p.y)
+                    }
+                    c.drawPath(path, fill)
+                }
+                else -> {
+                    line.strokeWidth = 0.03f
+                    for (k in -1..1) {
+                        val l = p.len * (1f - 0.22f * abs(k)); val e = p.x + k * 0.3f + bend(l)
+                        path.moveTo(p.x, p.y); path.quadTo(p.x + k * 0.1f, p.y - l * 0.6f, e, p.y - l); c.drawCircle(e, p.y - l, 0.09f, fill)
+                    }
+                    c.drawPath(path, line)
+                }
+            }
+        }
+    }
+
+    /** Shoals that cross the water. The near ones make way for the Child. */
+    private fun fish(c: Canvas, world: World, near: Boolean) {
+        // The lantern has fish of its own, and they mean something.
+        if (world.act is LanternAct || world.act is DrainAct) return
+        val wide = 72f; val par = if (near) 1f else 0.6f
+        for (i in 0 until (if (near) 8 else 10)) {
+            val id = i + if (near) 100 else 0
+            val dir = if (hash(id, 1) < 0.5f) -1f else 1f
+            val v = dir * (0.35f + 0.5f * hash(id, 2))
+            var u = (hash(id, 3) * wide + t * v - camX * par) % wide; if (u < 0f) u += wide
+            val cx = camX - wide / 2 + u
+            val alone = near && i % 4 == 3
+            val n = if (alone) 1 else 9 + (hash(id, 4) * 12).toInt()
+            if (cx < left - 5f || cx > right + 5f) continue
+            // Smoothed over a few metres, so that a step in the lake bed does not throw them.
+            var bed = 0f; for (k in -3..3) bed += world.level.ground.at(cx + k * 1.5f).coerceAtMost(26f); bed /= 7f
+            if (bed < 1.8f) continue
+            val cy = bed * (0.2f + 0.6f * hash(id, 5)) + sin(t * 0.25f + i) * 0.4f
+            val size = if (alone) 0.62f else if (near) 0.17f + 0.1f * hash(id, 6) else 0.12f + 0.06f * hash(id, 6)
+            path.rewind()
+            for (k in 0 until n) {
+                var x = cx + (if (alone) 0f else (hash(k, id) - 0.5f) * 4.2f + sin(t * 0.5f + k * 1.3f) * 0.25f)
+                var y = cy + (if (alone) 0f else (hash(k, id + 40) - 0.5f) * 1.7f + sin(t * 0.8f + k * 2.1f) * 0.12f)
+                if (near) {
+                    val dx = x - world.child.x; val dy = y - world.child.y; val d = hypot(dx, dy) + 0.05f
+                    val away = 1.5f * exp(-d * d / 3f); x += dx / d * away; y += dy / d * away
+                }
+                if (y < world.levelAt(x, y) + 0.35f) continue
+                val s = size * (0.8f + 0.4f * hash(k, id + 80)); val tail = sin(t * (if (alone) 4f else 9f) + k * 1.9f) * s * 0.22f
+                val tilt = sin(t * 0.8f + k * 2.1f + 1.5f) * 0.1f * s
+                path.moveTo(x + dir * s, y + tilt)
+                path.quadTo(x + dir * s * 0.2f, y - s * 0.52f, x - dir * s * 0.7f, y + tail * 0.4f)
+                path.lineTo(x - dir * s * 1.25f, y - s * 0.36f + tail); path.lineTo(x - dir * s * 1.08f, y + tail); path.lineTo(x - dir * s * 1.25f, y + s * 0.36f + tail)
+                path.lineTo(x - dir * s * 0.7f, y + tail * 0.4f)
+                path.quadTo(x + dir * s * 0.2f, y + s * 0.46f, x + dir * s, y + tilt); path.close()
+            }
+            // Some turn their bright side to the light.
+            fill.color = if (!near) Color.argb(150, 5, 54, 64) else if (i % 2 == 1) Color.argb(150, 128, 206, 184) else Color.argb(215, 3, 34, 42)
+            c.drawPath(path, fill)
+        }
+    }
+
+    /** Clouds of green hanging in the water. */
+    private fun mist(c: Canvas) {
+        for (i in 0 until 6) {
+            val wide = 48f; val par = 0.4f + 0.08f * i
+            var u = (hash(i, 11) * wide + t * (0.12f + 0.05f * i) - camX * par) % wide; if (u < 0f) u += wide
+            val r = 5f + 4f * hash(i, 12); val x = camX - wide / 2 + u; val y = camY + (hash(i, 13) - 0.4f) * 8f + sin(t * 0.1f + i) * 0.6f
+            img.alpha = (34 + 14 * sin(t * 0.17f + i * 2f)).toInt()
+            rect.set(x - r * 1.7f, y - r * 0.7f, x + r * 1.7f, y + r * 0.7f)
+            c.drawBitmap(cloud, null, rect, img)
+        }
+    }
+    private val cloud: Bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also {
+        Canvas(it).drawPaint(Paint().apply {
+            shader = RadialGradient(32f, 32f, 32f, intArrayOf(Color.argb(255, 74, 176, 150), Color.argb(120, 74, 176, 150), Color.argb(0, 74, 176, 150)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        })
     }
 
     // ---- the Child ----
@@ -364,6 +527,7 @@ class Painter {
             if (i == 1) when (world.level.vista) { Vista.DAM -> damFar(c, world); Vista.VILLAGE -> village(c, world); Vista.BELL -> bellFar(c, world); Vista.WALKER -> walkerFar(c, world); else -> {} }
             fill.color = grey(120, 0.05f); c.drawRect(left, maxOf(0f, top), right, bottom, fill)
         }
+        if (deep) { fish(c, world, false); mist(c); weed(c) }
         // Light falling from the surface.
         var i = Math.floor((left - 8f) / 4.3).toInt()
         while (i * 4.3f < right + 8f) {
@@ -388,6 +552,7 @@ class Painter {
                 floatArrayOf(0f, 0.12f, 0.86f, 1f), Shader.TileMode.CLAMP)
             c.drawRect(a, 0f, b, bottom, shade)
         }
+        if (deep) fish(c, world, true)
         c.restore()
     }
 
@@ -429,6 +594,7 @@ class Painter {
             path.quadTo(b.x + b.thick + sway * 0.2f, b.y + dir * b.len * 0.55f, b.x + b.thick, b.y - dir * 0.08f)
             path.close()
         }
+        fill.color = leaf
         c.drawPath(path, fill)
     }
 
