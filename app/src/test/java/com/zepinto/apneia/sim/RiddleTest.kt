@@ -7,7 +7,7 @@ import org.junit.Test
 class RiddleTest {
     private class Run(val w: World, val died: Boolean, val bot: Bot, val minLungs: Float, val hugLeft: Float, val seconds: Float) {
         override fun toString() = "died=$died step=${bot.index} stuck=${bot.stuck} x=${w.child.x} y=${w.child.y} " +
-            "minLungs=$minLungs hugLeft=$hugLeft t=$seconds"
+            "minLungs=$minLungs hugLeft=$hugLeft t=$seconds" + ((w.act as? WalkerAct)?.let { " suit x=${it.x} air=${it.air} foot=${it.atFoot}" } ?: "")
     }
 
     private fun play(cp: Int, steps: List<Step>, level: Level = Shore.level()): Run {
@@ -288,4 +288,31 @@ class RiddleTest {
         val r = play(2, steps.take(i + 1) + listOf(Go(106f, 8f), Go(131f, 9.6f), Wait(3f), Go(140f, 9.8f, 8f)), Lantern.level())
         assertTrue("$r", r.w.child.x < 134f)
     }
+
+    // ---- the Walker ----
+
+    private fun walker(cp: Int, vararg s: Step) = play(cp, s.toList(), Walker.level())
+
+    @Test fun walkerCanBeFinished() {
+        val r = play(0, Bot.walker.flatten(), Walker.level())
+        assertTrue(r.toString(), r.w.ended >= 0f)
+        assertEquals(2, r.w.checkpoint)
+    }
+
+    @Test fun eachPartOfTheWalkerLeavesBreath() {
+        for (cp in 0..2) { val r = play(cp, Bot.walker[cp], Walker.level()); assertTrue("part $cp $r", (r.bot.done || r.w.ended >= 0f) && r.minLungs > 2.5f) }
+    }
+
+    @Test fun walkerWindCannotBeSwum() { for (y in listOf(20f, 21.5f, 23.4f)) assertTrue(walker(0, Go(8f, 17f), Go(30f, y), Go(47f, y, 20f)).w.child.x < 36f) }
+
+    @Test fun walkerGateStaysShutAlone() = assertTrue(walker(1, Go(52f, 20.5f), Go(84f, 21.8f, 18f)).w.child.x < 80f)
+
+    @Test fun walkerPastThePlateIsNoHelp() {
+        val w = World(Walker.level()).apply { respawn(1, true) }
+        val a = w.act as WalkerAct; a.air = 14f
+        repeat(120 * 22) { w.child.lungs = 20f; w.step(Input()) }
+        assertTrue("${a.x}", !a.onPlate && a.gate < 0.6f)
+    }
+
+    @Test fun walkerShaftCannotBeSwum() { for (x in listOf(99f, 102f, 107.6f)) assertTrue(walker(2, Go(91f, 21f), Go(x, 21f), Go(x, 9f, 14f)).w.child.y > 14f) }
 }

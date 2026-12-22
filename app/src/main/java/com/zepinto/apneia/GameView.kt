@@ -22,7 +22,8 @@ import kotlin.math.sin
 class GameView(context: Context, private val audio: Audio) : View(context) {
     private val prefs = context.getSharedPreferences("apneia", Context.MODE_PRIVATE)
     /** The furthest place reached, and the chapter being played. */
-    private var topChapter = prefs.getInt("chapter", 0)
+    private val saved = prefs.getInt("chapter", 0)
+    private var topChapter = saved.coerceIn(0, chapters.size - 1)
     private var topPlace = prefs.getInt("reached", 0)
     private var chapter = topChapter
     /** One bit for each lost breath, two in each chapter. */
@@ -57,7 +58,7 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
         // Versions before 0.7.0 did not write down that the Bell was finished: whoever reached its last room may go on.
         if (topChapter == 5 && topPlace >= places[5] - 1) { topChapter = 6; topPlace = 0 }
         // Everything there was is finished: stay at the last place until there is more.
-        if (topChapter >= chapters.size) { topChapter = chapters.size - 1; topPlace = places.last() - 1 }
+        if (saved >= chapters.size) topPlace = places.last() - 1
         chapter = topChapter; world = World(chapters[chapter].level())
         lost = prefs.getInt("lost", 0); recall(); topPlace = topPlace.coerceIn(0, places[chapter] - 1); world.respawn(topPlace, true); painter.reset(world)
     }

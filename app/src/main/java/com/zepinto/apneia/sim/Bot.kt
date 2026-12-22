@@ -13,6 +13,8 @@ class Bot(private val steps: List<Step>) {
     data object Tap : Step
     /** Stays at the surface near x, wherever the surface goes. */
     class Ride(val x: Float, val seconds: Float) : Step
+    /** Waits for something to happen, staying where it is told. */
+    class Until(val limit: Float = 40f, val at: (World) -> FloatArray?, val ready: (World) -> Boolean) : Step
     class Aim(val x: Float, val y: Float) : Step
 
     var index = 0
@@ -41,6 +43,10 @@ class Bot(private val steps: List<Step>) {
             is Wait -> advance = t > s.seconds
             Breathe -> { advance = c.lungs >= World.LUNGS; if (t > 20f) stuck = true }
             is Ride -> { input.mx = ((s.x - c.x) * 2f).coerceIn(-1f, 1f); input.my = -0.8f; advance = t > s.seconds }
+            is Until -> {
+                s.at(w)?.let { p -> val dx = p[0] - c.x; val dy = p[1] - c.y; input.mx = (dx * 2f).coerceIn(-1f, 1f); input.my = (dy * 2f).coerceIn(-1f, 1f) }
+                advance = s.ready(w); if (t > s.limit) stuck = true
+            }
             is Aim -> { input.aimX = s.x; input.aimY = s.y; advance = true }
             Tap -> { input.tap = true; advance = true }
             Drop -> { input.drop = true; advance = true }
@@ -98,6 +104,26 @@ class Bot(private val steps: List<Step>) {
             listOf(Go(4f, 1f), Go(25f, 8.6f), Wait(0.6f), Go(27f, 7.2f), Hold(true), Go(45.4f, 8f, 60f, 1.2f), Hold(false), Wait(0.4f), Go(47f, 7.2f), Hold(true), Go(70f, 7.4f, 60f, 1f), Go(73f, 5.6f, 60f, 0.8f), Hold(false), Go(73.5f, 4.9f), Breathe),
             listOf(Go(76f, 6.9f), Go(82f, 8f), Hold(true), Hold(false), Go(76f, 6.9f), Go(73.5f, 4.9f), Breathe, Go(76f, 7f), Go(86f, 8.5f), Go(94.2f, 8.9f), Hold(true), Wait(1.2f), Hold(false), Go(101f, 7.4f), Go(103f, 5.1f), Breathe),
             listOf(Go(106f, 8f)) + lamp(110f) + listOf(Go(106f, 7.6f), Go(103f, 5.1f), Breathe, Go(106f, 8f)) + lamp(121.5f) + listOf(Go(131f, 9.6f), Wait(1f), Go(140f, 9.8f), Go(147f, 10f)))
+
+        private val World.suit get() = act as WalkerAct
+        private fun carry(vent: Float) = listOf(Until(12f, { floatArrayOf(vent, 22.8f) }, { w -> w.vessels.any { it.x == vent && it.fill >= 1f } && hypot(w.child.x - vent, w.child.y - 23f) < 0.9f }), Hold(true),
+            Until(15f, { w -> floatArrayOf(w.suit.x - w.suit.face * 0.7f, w.suit.foot - 1.2f) }, { w -> hypot(w.child.x + w.child.facing * 0.42f - w.suit.x + w.suit.face * 0.3f, w.child.y - w.suit.foot + 1.5f) < 1.1f }), Hold(false))
+        private fun drink(vent: Float) = listOf(Until(12f, { floatArrayOf(vent, 22.8f) }, { w -> w.vessels.any { it.x == vent && it.fill >= 1f } && hypot(w.child.x - vent, w.child.y - 23f) < 0.9f }), Hold(true),
+            Until(6f, { floatArrayOf(vent, 23f) }, { it.child.lungs >= World.LUNGS || it.child.hug == null }), Hold(false))
+        /** From the pocket to whatever vent serves the suit now, and back for air. */
+        private val World.source get() = vessels.map { it.x }.filter { it > 70f }.minBy { kotlin.math.abs(it - suit.x) }
+        private val enough = { w: World -> w.suit.atFoot && w.suit.air >= Walker.FLOAT }
+        private val fetch = listOf(Until(8f, { w -> floatArrayOf(if (w.suit.x < 85f) 85.5f else 90.5f, 20.5f) }, { w -> enough(w) || w.child.y > 20f }),
+            Until(14f, { w -> floatArrayOf(w.source, 22.8f) }, { w -> enough(w) || w.vessels.any { it.x == w.source && it.fill >= 1f } && hypot(w.child.x - w.source, w.child.y - 23f) < 0.9f }), Hold(true),
+            Until(15f, { w -> floatArrayOf(w.suit.x - w.suit.face * 0.7f, w.suit.foot - 1.2f) }, { w -> w.child.hug == null || hypot(w.child.x + w.child.facing * 0.42f - w.suit.x + w.suit.face * 0.3f, w.child.y - w.suit.foot + 1.5f) < 1.1f }), Hold(false),
+            Until(12f, { w -> floatArrayOf(if (w.child.x < 86f) 86.8f else 89.4f, 20.5f) }, { w -> w.child.x in 86.5f..89.6f }), Go(88f, 17.7f), Breathe,
+            Until(30f, { floatArrayOf(88f, 17f) }, { it.suit.air <= 0f || it.suit.atFoot }))
+        val walker = listOf(
+            listOf<Step>(Go(6f, 15f), Go(12f, 20f)) + carry(16.6f) + carry(26f) + drink(26f) +
+                listOf<Step>(Until(25f, { w -> floatArrayOf(w.suit.x - 1.3f, 22.6f) }, { it.suit.x > 44.5f }), Go(48f, 19.5f), Go(49f, 17.7f), Breathe, Until(20f, { floatArrayOf(49f, 17f) }, { it.suit.x >= 56f && it.suit.air <= 0f })),
+            listOf<Step>(Go(52f, 20.5f)) + carry(59f) + listOf<Step>(Go(52f, 20.5f), Go(49f, 17.7f), Breathe, Go(52f, 20.5f), Go(60f, 21f), Until(9f, { w -> floatArrayOf(w.suit.x - 0.9f, 22.6f) }, { it.suit.air <= 0f && hypot(it.child.x - it.suit.x, 0f) < 1.4f }), Tap,
+                Wait(2.6f), Until(9f, { w -> floatArrayOf(w.suit.x - 0.9f, 22.6f) }, { it.suit.air <= 0f && hypot(it.child.x - it.suit.x, 0f) < 1.4f }), *drink(73.6f).toTypedArray(), Until(9f, { floatArrayOf(77f, 21.8f) }, { it.suit.gate >= 1f }), Go(83.4f, 21.8f), Hold(true), Hold(false), Go(85.6f, 20.5f), Go(88f, 17.7f), Breathe),
+            fetch + fetch + fetch + fetch + fetch + fetch + listOf<Step>(Go(101.2f, 22.6f), Hold(true), Until(20f, { null }, { it.ended >= 0f })))
 
         private val pick = listOf(Hold(true), Hold(false))
         val orchard = listOf(

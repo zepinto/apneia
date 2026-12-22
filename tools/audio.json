@@ -200,6 +200,11 @@
       "prompt": "A small rusty hand winch turning underwater, ratchet clicking, a rope pulled through a pulley. Muffled.",
       "seconds": 1.8,
       "gain": -6
+    },
+    "boot": {
+      "prompt": "One slow heavy step of a lead diving boot on a muddy lake bed, underwater: a deep soft muffled thud with a little metal.",
+      "seconds": 0.9,
+      "gain": -7
     }
   },
   "music": {

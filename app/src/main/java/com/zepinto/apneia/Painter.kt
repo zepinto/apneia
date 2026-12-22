@@ -35,6 +35,8 @@ import com.zepinto.apneia.sim.Tangle
 import com.zepinto.apneia.sim.Village
 import com.zepinto.apneia.sim.VillageAct
 import com.zepinto.apneia.sim.Vista
+import com.zepinto.apneia.sim.Walker
+import com.zepinto.apneia.sim.WalkerAct
 import com.zepinto.apneia.sim.World
 import java.util.Random
 import kotlin.math.PI
@@ -268,7 +270,7 @@ class Painter {
         val ch = world.child
         val ending = world.ended
         val end = world.level.vista == Vista.END
-        val ice = world.level.vista == Vista.ICE || end
+        val ice = world.level.vista == Vista.ICE || world.level.vista == Vista.HALL || end
         val wantH = if (ending >= 0f) (if (ice) 13f else 22f) else 9.5f
         viewH += (wantH - viewH) * (1 - exp(-dt * (if (ending >= 0f) 0.35f else 2f)))
         val k = 1 - exp(-dt * 1.9f)
@@ -277,7 +279,7 @@ class Painter {
         camX += sin(t * 71f) * shake * 0.09f
         camY += sin(t * 83f) * shake * 0.09f
         // Rather water above than black ground below.
-        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) (if (end) -1.6f else if (ice) 3f else 6f) else 0f)
+        var wantY = ch.y - 0.2f + ch.vy * 0.5f + (if (ending >= 0f) (if (end || world.act is WalkerAct) -1.6f else if (ice) 3f else 6f) else 0f)
         if (ending < 0f && ch.y > 0f) wantY = minOf(wantY, maxOf(world.level.ground.at(camX), ch.y + 0.4f) + 1.9f - viewH / 2)
         // Room for whoever walks above.
         if (ending < 0f && world.act is IceAct && ch.x > 94f && ch.x < 119f) wantY -= 1.3f
@@ -323,6 +325,7 @@ class Painter {
         for (b in world.bubbles) bubble(c, b, 1f)
         if (world.act !is BellAct || world.ended < 2.6f) child(c, world)
         (world.act as? LanternAct)?.let { carried(c, world, it) }
+        (world.act as? WalkerAct)?.let { if (world.dead < 0f && world.ended < 5f) lamp(c, world.child.x - world.child.facing * 0.18f, world.child.y + 0.12f, 1f) }
         terrain(c, world)
         if (world.act is BellAct) lid(c)
         streaks(c, world)
@@ -371,10 +374,11 @@ class Painter {
             i++
         }
         // Under a rock it is night.
+        val under = if (world.act is WalkerAct) 0.1f else 0.46f
         for (p in world.level.roofs) {
             val a = p.xs[0]; val b = p.xs.last()
             if (b < left || a > right) continue
-            shade.shader = LinearGradient(a, 0f, b, 0f, intArrayOf(grey(6, 0f), grey(6, 0.46f), grey(6, 0.46f), grey(6, 0f)),
+            shade.shader = LinearGradient(a, 0f, b, 0f, intArrayOf(grey(6, 0f), grey(6, under), grey(6, under), grey(6, 0f)),
                 floatArrayOf(0f, 0.12f, 0.86f, 1f), Shader.TileMode.CLAMP)
             c.drawRect(a, 0f, b, bottom, shade)
         }
@@ -529,6 +533,7 @@ class Painter {
         (world.act as? DamAct)?.let { dam(c, world, it); iceLid(c, world, it) }
         (world.act as? OrchardAct)?.let { orchard(c, world, it) }
         (world.act as? LanternAct)?.let { mine(c, world, it) }
+        (world.act as? WalkerAct)?.let { gorge(c, world, it) }
         for ((i, p) in lv.lost.withIndex()) if (!world.lostTaken[i]) {
             val y = p[1] + sin(t * 1.3f) * 0.08f
             halo(c, p[0], y, 1.1f + sin(t * 2f) * 0.15f, 0.8f)
@@ -1008,9 +1013,13 @@ class Painter {
     private fun carried(c: Canvas, world: World, a: LanternAct) {
         val ch = world.child
         val x = if (a.hung) a.lightX else ch.x - ch.facing * 0.18f; val y = if (a.hung) a.lightY - 0.05f else ch.y + 0.12f
+        lamp(c, x, y, a.flame)
+    }
+
+    private fun lamp(c: Canvas, x: Float, y: Float, flame: Float) {
         fill.color = grey(40); c.drawRect(x - 0.13f, y + 0.08f, x + 0.13f, y + 0.46f, fill)
-        if (a.flame > 0f) { fill.color = grey(255, 0.55f + 0.45f * a.flame); val q = 0.13f + 0.17f * a.flame; c.drawRect(x - 0.09f, y + 0.42f - q, x + 0.09f, y + 0.42f, fill) }
-        line.color = grey(if (a.flame > 0f) 170 else 80); line.strokeWidth = 0.035f; c.drawRect(x - 0.13f, y + 0.08f, x + 0.13f, y + 0.46f, line); c.drawArc(x - 0.1f, y - 0.06f, x + 0.1f, y + 0.2f, 180f, 180f, false, line)
+        if (flame > 0f) { fill.color = grey(255, 0.55f + 0.45f * flame); val q = 0.13f + 0.17f * flame; c.drawRect(x - 0.09f, y + 0.42f - q, x + 0.09f, y + 0.42f, fill) }
+        line.color = grey(if (flame > 0f) 170 else 80); line.strokeWidth = 0.035f; c.drawRect(x - 0.13f, y + 0.08f, x + 0.13f, y + 0.46f, line); c.drawArc(x - 0.1f, y - 0.06f, x + 0.1f, y + 0.2f, 180f, 180f, false, line)
     }
 
     private val waits = com.zepinto.apneia.sim.Child()
@@ -1071,16 +1080,79 @@ class Painter {
         suit(c, x, y, 1.7f, 1f, s, 0.95f, 1f)
     }
 
-    /** The diving suit. y is the ground under its boots; step -1 to 1; full: how much air is in it. */
-    private fun suit(c: Canvas, x: Float, y: Float, s: Float, face: Float, step: Float, alpha: Float, full: Float) {
+    // ---- the Walker ----
+
+    private fun gorge(c: Canvas, world: World, a: WalkerAct) {
+        val gr = Walker.ground; val rf = Walker.roof
+        // Old bridge piers and a street lamp: this was the road along the river.
+        for (k in 0..11) {
+            val x = 13.5f + k * 9.3f; if (x > 97f || x < left - 2f || x > right + 2f || x in 46f..52f || x in 78f..91f) continue
+            fill.color = grey(14, 0.65f); c.drawRect(x - 0.5f, rf.at(x) - 0.3f, x + 0.5f, gr.at(x) + 0.3f, fill); c.drawRect(x - 0.85f, rf.at(x) - 0.3f, x + 0.85f, rf.at(x) + 0.35f, fill)
+        }
+        // The plate and the chain to the gate.
+        if (left < 86f && right > 60f) {
+            val px = Walker.PLATE_X; val pw = Walker.PLATE_W; val on = a.onPlate; val y = gr.at(px) + (if (on) 0.02f else -0.12f)
+            if (on) halo(c, px, y, 2.6f, 0.4f)
+            fill.color = black; c.drawRect(px - pw, y - 0.12f, px + pw, y + 0.3f, fill)
+            line.color = grey(if (on) 235 else 150, 0.8f); line.strokeWidth = 0.05f; c.drawLine(px - pw, y - 0.12f, px + pw, y - 0.12f, line)
+            line.color = grey(100, 0.7f); line.strokeWidth = 0.05f
+            c.drawLine(px + pw, gr.at(px) + 0.02f, Walker.GATE_X - 0.6f, gr.at(px) + 0.02f, line); c.drawLine(Walker.GATE_X - 0.6f, gr.at(px), Walker.GATE_X - 0.6f, 19f, line)
+            val gx = Walker.GATE_X; val lift = a.gate * 4.6f
+            c.save(); c.clipRect(gx - 0.5f, 19f, gx + 0.5f, 24.3f)
+            line.color = black; line.strokeWidth = 0.17f
+            for (i in -1..1) c.drawLine(gx + i * 0.22f, 18f - lift, gx + i * 0.22f, 24.1f - lift, line)
+            for (i in 0..5) c.drawLine(gx - 0.35f, 19.2f + i - lift, gx + 0.35f, 19.2f + i - lift, line)
+            line.color = grey(120, 0.5f); line.strokeWidth = 0.03f; for (i in 0..5) c.drawLine(gx - 0.35f, 19.12f + i - lift, gx + 0.35f, 19.12f + i - lift, line)
+            c.restore()
+            val lx = Walker.LEVER_X; val ly = Walker.LEVER_Y; val g = if (a.latched) 0.9f else -0.7f
+            halo(c, lx, ly, 1.4f, 0.4f)
+            fill.color = black; c.drawRect(lx - 0.16f, ly + 0.1f, lx + 0.16f, gr.at(lx) + 0.1f, fill); c.drawCircle(lx, ly + 0.15f, 0.24f, fill)
+            line.color = black; line.strokeWidth = 0.11f; c.drawLine(lx, ly + 0.15f, lx + sin(g) * 0.8f, ly + 0.15f - cos(g) * 0.8f, line)
+            fill.color = grey(190); c.drawCircle(lx + sin(g) * 0.8f, ly + 0.15f - cos(g) * 0.8f, 0.09f, fill)
+        }
+        // The shaft up into the hall.
+        if (right > 96f) {
+            for (k in 0..3) { fill.color = grey(255, 0.035f); c.drawRect(98.8f + k * 0.9f, Walker.HALL, 107.8f - k * 0.9f, 24f, fill) }
+            fill.color = grey(170, 0.12f); c.drawRect(98.6f, 3f, 108f, Walker.HALL, fill)
+            line.color = black; line.strokeWidth = 0.08f; for (k in 0..14) { val y = 9.6f + k * 0.65f; c.drawLine(98.7f, y, 99.2f, y, line) }; c.drawLine(99.2f, 9f, 99.2f, 19f, line)
+        }
+        // The one inside.
+        val e = world.ended; val free = e > 5f
+        val y = a.foot
+        if (!free) halo(c, a.x + a.face * (0.3f + (1f - a.full)), y - 1.45f - 0.65f * a.full, 2f + 1.6f * a.full, 0.35f + 0.35f * a.full)
+        // The torn hose trails behind.
+        line.color = black; line.strokeWidth = 0.09f; path.rewind(); val bx = a.x - a.face * 0.4f; path.moveTo(bx, y - 1.75f)
+        for (k in 1..8) path.lineTo(bx - a.face * k * 0.16f, y - 1.75f + k * 0.09f * (1f - 0.6f * a.full) + sin(t * 1.8f + k * 0.8f) * 0.05f * k * 0.5f); c.drawPath(path, line)
+        val lean = if (a.brink && a.air > 0f) 9f + sin(t * 5f) * 1.5f else 0f
+        c.save(); c.rotate(lean, a.x, y)
+        suit(c, a.x, y, 1f, a.face, if (a.up > 0f && e < 0f) sin(t * 1.3f) * 0.3f else sin(a.stride * PI.toFloat()), 1f, a.full, 1f + 0.028f * a.air, free)
+        c.restore()
+        if (free) {
+            // An old face, a beard, and the lamp given back.
+            val f = ((e - 5f) / 1.2f).coerceIn(0f, 1f)
+            lamp(c, a.x - 0.75f, y - 1.35f + 0.3f * (1f - f), 1f); halo(c, a.x - 0.75f, y - 1.05f, 1.5f, 0.45f * f)
+            for (k in 0..1) { val b = (e - 6.5f - k * 3f); if (b in 0f..3f) for (i in 0..5) halo(c, a.x - 0.5f - b * 0.35f + (hash(i, k) - 0.5f) * 0.5f * b, y - 2.1f - b * 0.3f + (hash(i, 5 + k) - 0.5f) * 0.3f, 0.2f + b * 0.3f, 0.28f * (1f - b / 3f)) }
+        }
+        if (a.full > 0.5f && world.dead < 0f && e < 0f && beads.size < 150 && sin(t * 0.9f) > 0.75f && rnd.nextFloat() < 0.2f) beads += Bead(a.x, y - 2.5f, 0.02f + rnd.nextFloat() * 0.05f, 4f)
+    }
+
+    /** The diving suit. y is the ground under its boots; step -1 to 1; full: how much air is in it; swell: how round it is. */
+    private fun suit(c: Canvas, x: Float, y: Float, s: Float, face: Float, step: Float, alpha: Float, full: Float, swell: Float = 1f, bare: Boolean = false) {
         c.save(); c.translate(x, y); c.scale(s * face, s); c.rotate((1f - full) * 38f, 0f, 0f)
         c.scale(1f, 0.72f + 0.28f * full)
         line.color = grey(5, alpha); line.strokeWidth = 0.34f
         c.drawLine(0f, -0.95f, step * 0.36f, -0.12f, line); c.drawLine(0f, -0.95f, -step * 0.36f, -0.12f, line)
         fill.color = grey(5, alpha)
         for (k in intArrayOf(-1, 1)) c.drawRoundRect(k * step * 0.36f - 0.2f, -0.2f, k * step * 0.36f + 0.34f, 0f, 0.06f, 0.06f, fill)
-        c.drawOval(-0.44f, -1.9f, 0.44f, -0.72f, fill)
+        c.drawOval(-0.44f * swell, -1.9f, 0.44f * swell, -0.72f, fill)
         line.strokeWidth = 0.24f; c.drawLine(0.05f, -1.6f, 0.42f - step * 0.12f, -1f, line); c.drawLine(-0.05f, -1.6f, -0.35f + step * 0.12f, -1.02f, line)
+        if (bare) {
+            // The helmet is off: a bowed head with a beard.
+            c.drawRect(-0.4f, -1.86f, 0.4f, -1.72f, fill); c.drawCircle(0.03f, -2.06f, 0.2f, fill)
+            path.rewind(); path.moveTo(0.02f, -2.1f); path.lineTo(0.3f, -2.04f); path.lineTo(0.2f, -1.72f); path.lineTo(0f, -1.85f); path.close(); c.drawPath(path, fill)
+            c.drawCircle(-0.62f, -0.36f, 0.37f, fill); fill.color = grey(150, 0.6f); c.drawCircle(-0.55f, -0.4f, 0.16f, fill)
+            c.restore(); return
+        }
         c.drawCircle(0f, -2.12f, 0.37f, fill); c.drawRect(-0.4f, -1.86f, 0.4f, -1.72f, fill)
         fill.color = grey(240, alpha * (0.25f + 0.7f * full)); c.drawCircle(0.14f, -2.13f, 0.17f, fill)
         line.color = grey(5, alpha); line.strokeWidth = 0.035f; c.drawLine(0.14f, -2.3f, 0.14f, -1.96f, line)

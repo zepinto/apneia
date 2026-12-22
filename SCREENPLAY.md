@@ -159,7 +159,15 @@ And a second one.
 
 ## CHAPTER 8: THE WALKER
 
-**EXT. THE LAKE BED.** The suit walks as long as it has air. Whoever is inside does not look round.
+**INT. THE OLD RIVER ROAD, UNDER ROCK.** The suit walks as long as it has air. Give it a bubble through the torn hose and it stands up. Whoever is inside does not look round.
+
+**Riddle 24: The lee.** A current no one can swim against. The suit is heavy enough to walk through it, once it is full enough, and behind its back the water is still.
+
+**Riddle 25: As far as its breath goes.** An iron gate opens only while something heavy stands on the plate. The suit cannot be told to stop; it stops where its air ends. A tapped bubble is two or three steps. Beyond the gate, a lever holds it open for good.
+
+**Riddle 26: The hand.** A shaft with water pouring down it. Fill the suit until its boots leave the ground, and hold its hand.
+
+**Closing image:** a hall full of air, inside the dam. The suit climbs onto a ledge and takes off its helmet. An old man with a beard. He turns, and lifts the lantern.
 
 ## CHAPTER 9: THE DRAIN
 
