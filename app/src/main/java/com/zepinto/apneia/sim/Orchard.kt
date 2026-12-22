@@ -131,7 +131,7 @@ class OrchardAct(w: World) : Act(w) {
         when (c.mood) {
             Catfish.Mood.REST -> {
                 val near = hypot(ch.x - c.x, ch.y - c.y) < HEARING
-                if (near && ch.hug != null && w.dead < 0f) { c.alarm += World.DT / 0.8f; if (c.alarm >= 1f) startle(ch.x, ch.y) }
+                if (near && ch.hug != null && w.dead < 0f) { c.tx = ch.x; c.ty = ch.y; c.alarm += World.DT / 1.2f; if (c.alarm >= 1f) startle(ch.x, ch.y) }
                 else c.alarm = maxOf(0f, c.alarm - World.DT * 0.5f)
             }
             Catfish.Mood.ALERT -> {

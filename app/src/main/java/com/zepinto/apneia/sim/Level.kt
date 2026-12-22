@@ -105,6 +105,8 @@ class Level(
     val endLength: Float = 13f,
     /** Built things: solid, and drawn as plain silhouettes. */
     val masonry: List<Solid> = emptyList(),
+    /** Where the Child wakes after a blackout in the first part, if not at its beginning. */
+    val again: Checkpoint? = null,
 ) {
     val solids: List<Solid> = listOf(ground.solid(ground.ys.max() + 30f)) + roofs.map { it.solid(-8f) } + blocks + masonry
 

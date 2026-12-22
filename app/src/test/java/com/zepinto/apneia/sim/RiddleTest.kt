@@ -156,12 +156,12 @@ class RiddleTest {
         assertTrue("${a.ex}", a.ex > 60f)
     }
 
-    @Test fun aWrongNoteStartsTheTuneAgain() {
+    @Test fun aWrongNoteTakesBackOne() {
         val w = World(Village.level()).apply { respawn(3, true) }
         val a = w.act as VillageAct
         fun blow(note: Int) { w.bubbles += Bubble(Village.pipeX[Village.pipeNote.indexOf(note)], 12.7f, 3f); repeat(60) { w.step(Input()) } }
         blow(2); blow(4); assertEquals(2, a.played)
-        blow(0); assertEquals(0, a.played)
+        blow(0); assertEquals(1, a.played); blow(0); assertEquals(0, a.played)
         for (n in Village.tune) blow(n)
         assertTrue(a.open)
     }
@@ -315,4 +315,11 @@ class RiddleTest {
     }
 
     @Test fun walkerShaftCannotBeSwum() { for (x in listOf(99f, 102f, 107.6f)) assertTrue(walker(2, Go(91f, 21f), Go(x, 21f), Go(x, 9f, 14f)).w.child.y > 14f) }
+
+    @Test fun afterABlackoutTheShoreStartsAtTheWater() {
+        val w = World()
+        w.child.x = 25f; w.child.y = 3f; w.kill()
+        repeat(120 * 3) { w.step(Input()) }
+        assertTrue("${w.child.x}", w.dead < 0f && w.child.x > 15f)
+    }
 }

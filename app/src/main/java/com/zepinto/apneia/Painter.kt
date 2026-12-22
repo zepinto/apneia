@@ -232,7 +232,7 @@ class Painter {
 
     // ---- the Child ----
 
-    private class Pose { var ang = -1.57f; var kick = 0f; val scarfX = FloatArray(8); val scarfY = FloatArray(8); var scarfReady = false }
+    private class Pose { var netX = 0f; var netY = 0f; var ang = -1.57f; var kick = 0f; val scarfX = FloatArray(8); val scarfY = FloatArray(8); var scarfReady = false }
     private val me = Pose()
     private val other = Pose()
 
@@ -286,7 +286,7 @@ class Painter {
         camY += (wantY - camY) * k
 
         val speed = hypot(ch.vx, ch.vy)
-        move(me, ch, world.dead < 0f, dt)
+        move(me, ch, world.dead < 0f, dt); me.netX = ch.x; me.netY = ch.y
         (world.act as? VillageAct)?.let { move(other, it.ghost, true, dt) }
         (world.act as? BellAct)?.let { a ->
             move(other, a.sister, true, dt)
@@ -296,6 +296,8 @@ class Painter {
 
         if (beads.size < 160) {
             for (v in world.vessels) if (v.fill < 1f && v.refill == Refill.VENT && rnd.nextFloat() < dt * 14f) beads += Bead(v.x, v.y + 0.1f, 0.03f + rnd.nextFloat() * 0.03f, 0.5f)
+            // A full vent leaks a thread of small bubbles, so it can be found.
+            for (v in world.vessels) if (v.fill >= 1f && v.refill == Refill.VENT && sin(t * 0.8f + v.x) > 0.1f && rnd.nextFloat() < dt * 4f) beads += Bead(v.x + 0.35f, v.y - 0.2f, 0.02f + rnd.nextFloat() * 0.03f, 3.2f)
             if (world.dead in 0f..1.2f && rnd.nextFloat() < dt * 25f) beads += Bead(ch.x, ch.y, 0.03f + rnd.nextFloat() * 0.06f, 3f)
             if (!ch.onLand && !ch.breathing && speed > 1f && rnd.nextFloat() < dt * 1.5f) beads += Bead(ch.x, ch.y, 0.015f + rnd.nextFloat() * 0.02f, 2f)
             // The line of bubbles far out: somebody is breathing.
@@ -610,11 +612,12 @@ class Painter {
         fun px(i: Int, j: Int) = x0 + i * 0.42f + sin(j * 0.6f + t * 0.8f + i * 0.2f) * 0.05f * j + (if (j % 2 == 0) 0.21f else 0f)
         fun py(i: Int, j: Int) = 0.7f + j * 0.45f + sin(i * 0.9f) * 0.14f
         for (j in 0 until rows) for (i in 0 until n) {
-            if ((i * 7 + j * 13) % 17 == 0) continue
             path.moveTo(px(i, j), py(i, j)); path.lineTo(px(i + (if (j % 2 == 0) 1 else 0), j + 1), py(i, j + 1))
             path.moveTo(px(i, j), py(i, j)); path.lineTo(px(i + (if (j % 2 == 0) 0 else -1), j + 1), py(i, j + 1))
         }
         c.drawPath(path, line)
+        // The mesh drags at whoever swims through it.
+        if (me.netX > x0 && me.netX < x1 && me.netY > 0.5f) { line.strokeWidth = 0.04f; for (k in 0..5) { val g = k * 1.05f + 0.4f; c.drawLine(me.netX + cos(g) * 0.25f, me.netY + sin(g) * 0.25f, me.netX - 0.5f + cos(g) * 1f, me.netY + sin(g) * 1.1f, line) } }
     }
 
     private fun motes(c: Canvas) {
@@ -831,6 +834,8 @@ class Painter {
             c.drawLine((x0 + x1) / 2, y0 + 0.25f, (x0 + x1) / 2, y1 - 0.12f, line); c.drawRect(x0 + 0.2f, y0 + 0.3f, (x0 + x1) / 2 - 0.14f, y1 - 0.2f, line); c.drawRect((x0 + x1) / 2 + 0.14f, y0 + 0.3f, x1 - 0.2f, y1 - 0.2f, line)
             if (a.rise < 0.5f) { fill.color = black; c.drawRect(x0 + 0.15f, 12.75f, x0 + 0.35f, 14.1f, fill); c.drawRect(x1 - 0.35f, 12.75f, x1 - 0.15f, 14.1f, fill) }
         }
+        // The edge of the sill under the wardrobe door catches the light.
+        if (left < 37f && right > 35f) { line.color = grey(165, 0.75f); line.strokeWidth = 0.05f; c.drawLine(35.8f, 12.5f, 36.4f, 12.5f, line); c.drawLine(35.8f, 12.5f, 35.8f, 14f, line); c.drawLine(35.8f, 10.1f, 36.4f, 10.1f, line) }
         // Moonlight through the broken roof.
         val bx = Village.BEAM_X
         if (left < bx + 2f && right > bx - 2f) {
@@ -934,7 +939,10 @@ class Painter {
         fill.color = grey(0, 0.965f * deep); c.drawRect(left, top, right, bottom, fill)
         val flicker = 1f + sin(t * 9f) * 0.015f + sin(t * 23f) * 0.012f
         spot(c, ch.x + ch.facing * 0.4f, ch.y, 2.1f, 0.75f)
-        if (a.flame > 0f) spot(c, a.lightX, a.lightY + 0.2f, (2.6f + 6f * kotlin.math.sqrt(a.flame)) * flicker)
+        // Out of breath, the light closes in and beats like a heart.
+        val low = if (world.ended >= 0f) 0f else 1f - (ch.lungs / (World.LUNGS * 0.5f)).coerceIn(0f, 1f)
+        val close = 1f - 0.5f * low + sin(t * (5f + low * 4f)) * 0.1f * low
+        if (a.flame > 0f) spot(c, a.lightX, a.lightY + 0.2f, (2.6f + 6f * kotlin.math.sqrt(a.flame)) * flicker * close)
         ch.hug?.let { spot(c, it.x, it.y, 1.6f + it.radius() * 4f, 0.7f) }
         for (b in world.bubbles) spot(c, b.x, b.y, 1f + b.radius() * 5f, 0.8f)
         for (f in a.flowers) if (f.rest == 0f || f.rest > 6f) spot(c, f.x, f.y, 1.2f + f.open * 2.5f, 0.6f)
@@ -1601,7 +1609,7 @@ class Painter {
         if (a.cat.mood != Catfish.Mood.GONE && a.cat.x > left - 6f && a.cat.x < right + 14f) catfish(c, a.cat)
     }
 
-    private fun netRise(a: OrchardAct) = a.door * a.door * (3 - 2 * a.door) * 3f + a.netted * 0.07f
+    private fun netRise(a: OrchardAct) = a.door * a.door * (3 - 2 * a.door) * 3f + a.netted * 0.2f + (if (a.netted in 1..3) sin(t * 2.3f) * 0.03f * a.netted else 0f)
 
     private fun wall(c: Canvas, world: World, a: OrchardAct) {
         val x = Orchard.WALL_X
@@ -1630,6 +1638,11 @@ class Painter {
         fun sx(i: Int) = f.x + f.face * 0.8f - f.face * i * 0.78f
         fun sy(i: Int) = f.y + sin(t * rate - i * 0.55f) * amp * i + 0.1f
         halo(c, f.x - f.face * 2.5f, f.y - 0.5f, 7f, 0.34f)
+        // What it hears: rings from the breath to its head.
+        if (f.alarm > 0.02f && (f.mood == Catfish.Mood.REST || f.mood == Catfish.Mood.ALERT)) {
+            val far = hypot(f.x - f.tx, f.y - f.ty)
+            for (k in 0..3) { var q = t * 0.9f + k * 0.25f; q -= Math.floor(q.toDouble()).toFloat(); line.color = grey(235, 0.6f * f.alarm * (1f - q * 0.7f)); line.strokeWidth = 0.05f; c.drawCircle(f.tx, f.ty, 0.5f + q * far, line) }
+        }
         fill.color = black
         path.rewind(); path.moveTo(sx(0) + f.face * 0.25f, sy(0) + 0.1f)
         for (i in girth.indices) path.lineTo(sx(i), sy(i) - girth[i] * breath * 0.92f)

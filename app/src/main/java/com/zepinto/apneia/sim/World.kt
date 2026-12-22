@@ -86,7 +86,7 @@ class World(val level: Level = Shore.level()) {
     /** Starts again at a checkpoint. What was solved stays solved, unless fresh is asked for. */
     fun respawn(cp: Int = checkpoint, first: Boolean = false) {
         checkpoint = cp
-        val p = level.checkpoints[cp]
+        val p = if (cp == 0 && !first && !fresh) level.again ?: level.checkpoints[0] else level.checkpoints[cp]
         child.apply { x = p.x; y = p.y; vx = 0f; vy = 0f; lungs = LUNGS; stone = false; hug = null; facing = 1f }
         bubbles.clear(); stones.clear()
         vessels.forEach { it.fill = 1f }
@@ -259,7 +259,13 @@ class World(val level: Level = Shore.level()) {
         level.resolve(ch.x + ch.vx * DT, ch.y + ch.vy * DT, if (ch.hug != null) 0.5f else 0.38f, c, act.solids)
         ch.x = maxOf(c[0], -6f); ch.y = c[1]
         val into = ch.vx * c[2] + ch.vy * c[3]
-        if (into < 0f) { ch.vx -= into * c[2]; ch.vy -= into * c[3] }
+        if (into < 0f) {
+            val speed = hypot(ch.vx, ch.vy)
+            ch.vx -= into * c[2]; ch.vy -= into * c[3]
+            // Slide along rough rock instead of sticking to every bump.
+            val rest = hypot(ch.vx, ch.vy)
+            if (!ch.onLand && !ch.grip && rest > speed * 0.5f) { val k = minOf(speed / rest, 1.6f); ch.vx *= k; ch.vy *= k }
+        }
         if (before > 0.5f != ch.y - levelAt(ch.x, ch.y) > 0.5f && abs(ch.vy) > 0.8f) sounds += Sound.SPLASH
     }
 

@@ -115,7 +115,7 @@ class VillageAct(w: World) : Act(w) {
             }
         }
         // It stirs when half full, and goes up when there is enough.
-        val want = if (air >= Village.WARDROBE_AIR) 1f else air / Village.WARDROBE_AIR * 0.12f
+        val want = if (air >= Village.WARDROBE_AIR) 1f else air / Village.WARDROBE_AIR * 0.22f
         if (rise < want) { rise = minOf(want, rise + World.DT / 3.5f); shape() }
     }
 
@@ -148,14 +148,14 @@ class VillageAct(w: World) : Act(w) {
         for (i in w.bubbles.indices.reversed()) {
             val b = w.bubbles[i]
             if (b.y > Village.PIPE_MOUTH + 0.25f || b.y < 10f) continue
-            val p = Village.pipeX.indexOfFirst { abs(it - b.x) < 0.62f }
+            val p = Village.pipeX.indexOfFirst { abs(it - b.x) < 0.8f }
             if (p < 0) continue
             w.bubbles.removeAt(i); rang[p] = 0f; hint = 9f; hintNote = -1
             val n = Village.pipeNote[p]
             note(Sound.PIPE, n)
             if (open) continue
             if (n == Village.tune[played]) { played++; if (open) w.sounds += Sound.CREAK }
-            else { played = if (n == Village.tune[0]) 1 else 0; if (played == 0) w.sounds += Sound.WRONG }
+            else { played = maxOf(0, played - 1); w.sounds += Sound.WRONG }
         }
         if (open && door < 1f) { door = minOf(1f, door + World.DT / 4f); shape() }
         // Far away the bell plays the tune.

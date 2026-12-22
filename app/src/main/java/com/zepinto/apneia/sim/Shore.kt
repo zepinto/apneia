@@ -35,5 +35,5 @@ object Shore {
             Prop(PropKind.JETTY, 34f, -0.9f, 74f, 0.8f), Prop(PropKind.BOAT, 55.2f, 4f),
             Prop(PropKind.GATE, GATE_X, 7.9f, GATE_X, GATE_BOTTOM)),
         lost = listOf(floatArrayOf(65.8f, 1.6f), floatArrayOf(130.4f, 7.2f)),
-        endX = 191.8f)
+        endX = 191.8f, again = Checkpoint(0f, 0f, 18f, 0.15f))
 }
