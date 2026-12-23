@@ -79,6 +79,8 @@ class World(val level: Level = Shore.level()) {
 
     val act = level.act(this)
     private var fresh = true
+    /** The hold that dropped a stone does not pick anything up again. */
+    private var spent = false
     private val u = FloatArray(2)
 
     init { respawn(0) }
@@ -149,7 +151,8 @@ class World(val level: Level = Shore.level()) {
         val ch = child
         if (!input.hold && ch.hug != null) letGo()
         if (!input.hold && act.holding) act.letGo()
-        if (input.hold && ch.hug == null && !act.holding) grab()
+        if (!input.hold) spent = false
+        if (input.hold && ch.hug == null && !act.holding && !spent) grab()
         if (input.tap && ch.hug == null && !act.holding && !ch.onLand && ch.lungs > 3f) {
             ch.lungs -= 2f
             bubbles += Bubble(ch.x + ch.facing * 0.45f, ch.y - 0.25f, 1.4f * pressure(ch.y))
@@ -157,7 +160,7 @@ class World(val level: Level = Shore.level()) {
             act.hear(ch.x, ch.y)
         }
         if (input.drop && ch.stone) {
-            ch.stone = false
+            ch.stone = false; spent = ch.hug == null
             stones += Stone(ch.x, ch.y + 0.2f)
             sounds += Sound.STONE_DROP
         }

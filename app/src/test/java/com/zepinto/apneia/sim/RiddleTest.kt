@@ -156,6 +156,19 @@ class RiddleTest {
         }
     }
 
+    @Test fun aDroppedStoneStaysDroppedWhileTheThumbIsDown() {
+        val w = World(Village.level()).apply { respawn(1, true) }
+        w.child.x = 32f; w.child.y = w.level.ground.at(32f) - 0.8f
+        w.step(Input(hold = true)); assertTrue(w.child.stone)
+        w.step(Input())
+        w.step(Input(hold = true, drop = true))
+        repeat(60) { w.step(Input(hold = true, my = -1f)) }
+        assertFalse(w.child.stone)
+        // A new touch may take it again.
+        w.child.x = 32f; w.child.y = w.level.ground.at(32f) - 0.8f
+        w.step(Input()); w.step(Input(hold = true)); assertTrue(w.child.stone)
+    }
+
     @Test fun aLevelMirrorDoesNotReachTheEels() {
         val w = World(Village.level()).apply { respawn(2, true) }
         w.child.x = Village.BEAM_X - 0.42f; w.child.y = 11f; w.child.hug = Bubble(43.7f, 11f, 40f)

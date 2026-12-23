@@ -223,7 +223,13 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                 c.drawCircle(width * 0.76f + p * 70 * dp, height * 0.66f + p * 22 * dp, 20 * dp, ring)
             }
         }
-        if (!input.hold && world.child.hug == null && world.child.y > 1f && world.reachable() > 0) {
+        heavy = if (world.child.stone && world.child.hug == null && input.my < -0.3f) minOf(heavy + 1f / 60f, 3f) else if (world.child.stone) heavy else 0f
+        if (heavy > 0.8f) {
+            // Swimming up with a stone: a thumb sliding down lets go of it.
+            val p = (clock * 0.8f) % 1f
+            ring.alpha = (190 * sin(p * Math.PI.toFloat())).toInt().coerceIn(0, 255)
+            c.drawCircle(width * 0.84f, height * 0.5f + p * 70 * dp, 20 * dp, ring)
+        } else if (!input.hold && world.child.hug == null && world.child.y > 1f && world.reachable() > 0) {
             // Something can be held.
             ring.alpha = (110 + 90 * sin(clock * 5f)).toInt().coerceIn(0, 255)
             c.drawCircle(width * 0.84f, height * 0.68f, (24 - 4 * sin(clock * 5f)) * dp, ring)
@@ -262,7 +268,7 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
                     input.mx = dx / r; input.my = dy / r
                 } else if (e.getPointerId(k) == handId) {
                     val dx = (x - hx) / (60 * dp); val dy = (y - hy) / (60 * dp)
-                    if (world.child.stone && dy > 0.75f && dy > abs(dx) * 1.5f && e.eventTime - handTime < 260) {
+                    if (world.child.stone && dy > 0.75f && dy > abs(dx) && (!handUsed || e.eventTime - handTime < 260)) {
                         input.drop = true; handUsed = true
                     }
                     val d = maxOf(1f, hypot(dx, dy))
@@ -281,6 +287,9 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
         }
         return true
     }
+
+    /** Seconds spent swimming up against a stone. */
+    private var heavy = 0f
 
     private companion object { val IDLE = Input() }
 }

@@ -9,7 +9,7 @@ The story and the riddles are in [SCREENPLAY.md](SCREENPLAY.md) (spoilers). Test
 - **Left thumb, drag:** swim or walk.
 - **Right thumb, hold:** hug a bubble, tip a bucket, take a stone. Release lets the bubble go.
 - **Right thumb, tap:** breathe out one small bubble.
-- **Right thumb, flick down:** drop the stone.
+- **Right thumb, slide down:** drop the stone.
 - **Back:** pause; back again returns to the title. On the title, the small circles are the places reached so far.
 
 ## Build
