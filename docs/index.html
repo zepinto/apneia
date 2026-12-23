@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apneia, an underwater puzzle game for Android</title>
+<meta name="description" content="A silent underwater puzzle game for Android. Hold your breath, carry your air, and find out who is still breathing at the bottom of the lake.">
+<meta name="theme-color" content="#06121b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Apneia">
+<meta property="og:description" content="A silent underwater puzzle game for Android.">
+<meta property="og:url" content="https://zepinto.github.io/apneia/">
+<meta property="og:image" content="https://zepinto.github.io/apneia/img/title.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--deep:#06121b;--air:#eefaf5;--text:#cfe3e0;--dim:#93b3b2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--deep);color:var(--text);font:400 18px/1.6 Jost,"Century Gothic",Futura,sans-serif}
+img{display:block;width:100%;height:auto}
+a{color:var(--air);text-underline-offset:.2em}
+:focus-visible{outline:2px solid var(--air);outline-offset:4px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+h2{font-weight:300;font-size:clamp(28px,3.4vw,40px);line-height:1.15;color:var(--air);margin:0 0 .6em;text-wrap:balance}
+h3{font-weight:300;font-size:26px;color:var(--air);margin:0 0 .5em}
+p{margin:0 0 1em;max-width:60ch;text-wrap:pretty}
+.wrap{max-width:1120px;margin:auto;padding-inline:max(5vw,20px)}
+.hero img{height:min(45vw,80vh);object-fit:cover;object-position:50% 45%}
+.hero{position:relative}
+.hero::after{content:"";position:absolute;inset:auto 0 0;height:22%;background:linear-gradient(transparent,var(--deep))}
+.intro{display:grid;grid-template-columns:3fr 2fr;gap:32px 72px;align-items:start;padding-block:40px 88px}
+.intro .story{font-size:clamp(20px,2vw,24px);line-height:1.5}
+.get{display:inline-block;background:var(--air);color:var(--deep);text-decoration:none;font-weight:500;font-size:20px;padding:14px 30px;border-radius:40px;transition:box-shadow .25s}
+.get:hover{box-shadow:0 0 36px #a9e6d877}
+.small{font-size:16px;color:var(--dim);margin-top:14px}
+/* the stills sink from the surface to the dark */
+.dive{background:linear-gradient(var(--deep),#134a51 12%,#0f3a49 45%,var(--deep) 92%);padding-block:88px}
+.dive figure{margin:0 0 72px;width:78%}
+.dive figure:nth-of-type(even){margin-left:auto}
+.dive figure:last-child{margin-bottom:0}
+figcaption{padding-top:12px;color:var(--text)}
+.play{padding-block:72px 88px}
+.hands{display:grid;grid-template-columns:1fr 1fr;gap:0 56px;margin-top:28px}
+dl{margin:0}dt{font-weight:500;color:var(--air)}dd{margin:0 0 14px}
+.install{padding-block:0 64px}
+ol{margin:0 0 28px;padding-left:1.3em;max-width:60ch}li{margin-bottom:.5em}
+footer{padding-block:0 56px;font-size:16px;color:var(--dim)}
+@media(max-width:720px){
+ .hero img{height:auto;aspect-ratio:1/1;object-position:53% 50%}
+ .intro{grid-template-columns:1fr;padding-block:20px 56px}
+ .dive{padding-block:56px}.dive figure{width:100%;margin-bottom:44px}
+ .hands{gap:0 24px}
+}
+@media(prefers-reduced-motion:reduce){.get{transition:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+<h1>Apneia</h1>
+<img src="img/title.jpg" width="1200" height="540" alt="The word Apneia over a lake shore at dusk. A child in a glowing diving mask stands among bare trees, with two pairs of shoes by the water.">
+</header>
+<main>
+<div class="wrap intro">
+<div class="story">
+<p>A valley was flooded to make a reservoir, with the village still in it. On a winter evening a child finds a second pair of shoes on the shore, and a line of bubbles rising far out in the lake.</p>
+<p>Somebody down there is still breathing.</p>
+</div>
+<div>
+<a class="get" href="https://github.com/zepinto/apneia/releases/download/v0.10.3/Apneia-0.10.3.apk">Download for Android</a>
+<p class="small">Version 0.10.3, 2.5 MB. Android 8.0 or newer.<br>Free, no ads, and it never goes online. <a href="#install" style="white-space:nowrap">How to install</a></p>
+</div>
+</div>
+
+<section class="dive"><div class="wrap">
+<h2>Every riddle asks what a breath is worth</h2>
+<figure><img loading="lazy" src="img/deep_jetty.jpg" width="1200" height="540" alt="The child dives beneath a jetty hung with torn nets"><figcaption>Your lungs last about twenty seconds. No meter tells you: the strokes slow, the mask dims, and the dark closes in.</figcaption></figure>
+<figure><img loading="lazy" src="img/deep_orchard.jpg" width="1200" height="540" alt="The child swims between drowned fruit trees whose pale apples float upward"><figcaption>Hug a bubble and you carry a second pair of lungs. It shrinks as you breathe it, and it pulls you up.</figcaption></figure>
+<figure><img loading="lazy" src="img/deep_ice.jpg" width="1200" height="540" alt="The child swims below thick ice, where spikes hold back three bubbles"><figcaption>Up is where the air is. Until the lake freezes.</figcaption></figure>
+<figure><img loading="lazy" src="img/deep_catfish.jpg" width="1200" height="540" alt="The child swims silently above a catfish many times their size"><figcaption>The catfish is blind, but it hears every bubble you let go.</figcaption></figure>
+<figure><img loading="lazy" src="img/deep_shoal.jpg" width="1200" height="540" alt="Pale fish crowd around a lantern hung in a pitch-dark mine"><figcaption>Nine chapters, down to where the only light is the one you carry.</figcaption></figure>
+</div></section>
+
+<section class="wrap play">
+<h2>Two thumbs, no buttons</h2>
+<img loading="lazy" src="img/deep_boat.jpg" width="1200" height="540" alt="The child breathes from the air trapped under an overturned rowing boat">
+<div class="hands">
+<div><h3>Left thumb</h3><dl><dt>Drag</dt><dd>Swim or walk</dd></dl></div>
+<div><h3>Right thumb</h3><dl><dt>Hold</dt><dd>Hug a bubble, tip a bucket, take a stone</dd><dt>Release</dt><dd>Let the bubble go</dd><dt>Tap</dt><dd>Breathe out one small bubble</dd><dt>Slide down</dt><dd>Drop the stone</dd></dl></div>
+</div>
+</section>
+
+<section class="wrap install" id="install">
+<h2>Installing</h2>
+<p>Apneia is a test build and is not on Google Play, so Android asks for your permission first.</p>
+<ol>
+<li>Open this page on your phone and download the file.</li>
+<li>Open the file. If Android asks, allow your browser to install apps.</li>
+<li>Tap Install. To update later, install the new version over the old one and keep your progress.</li>
+</ol>
+<a class="get" href="https://github.com/zepinto/apneia/releases/download/v0.10.3/Apneia-0.10.3.apk">Download for Android</a>
+</section>
+</main>
+<footer class="wrap">Sounds and music made with ElevenLabs.</footer>
+</body>
+</html>
