@@ -1,7 +1,10 @@
 package com.zepinto.apneia.sim
 
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /** Chapter 3, the Village: the wardrobe, the silver mirror, the harmonium, and somebody at the window. */
 object Village {
@@ -82,6 +85,7 @@ class VillageAct(w: World) : Act(w) {
     var ghostShown = 0f
     var pointing = 0f
     private val trail = ArrayDeque<FloatArray>()
+    private companion object { const val LAST_X = 62f; const val LAST_Y = 14.7f }
 
     override fun start(checkpoint: Int, first: Boolean) {
         if (first) { rise = if (checkpoint >= 2) 1f else 0f; air = if (checkpoint >= 2) Village.WARDROBE_AIR else 0f
@@ -127,11 +131,14 @@ class VillageAct(w: World) : Act(w) {
             val m = hypot(dx, dy)
             if (m < 0.25f) { dx = w.child.facing; dy = 0f } else { dx /= m; dy /= m }
             rx = b.x; ry = b.y
+            // The corridor slopes, and its far end cannot be seen from here: any slant down along it finds the way to the last eels.
+            val best = atan2(LAST_Y - ry, LAST_X - rx); val off = atan2(dy, dx) - best
+            if (dx > 0f && off > -0.14f && off < 0.7f) { dx = cos(best); dy = sin(best) }
             val reach = minOf(30f, b.radius() * 75f)
             var s = 0.4f
             while (s < reach && !w.level.inside(rx + dx * s, ry + dy * s, solids)) s += 0.2f
             ex = rx + dx * s; ey = ry + dy * s
-            for (e in eels) if ((e.x - rx) * dx > 0f && (e.x - rx) / dx < s) { if (e.fear < 0.1f && e.out > 0.9f) w.sounds += Sound.HISS; e.fear = 14f }
+            for (e in eels) if ((e.x - rx) * dx > 0f && (e.x - rx) / dx < s) { if (e.fear < 0.1f && e.out > 0.9f) w.sounds += Sound.HISS; e.fear = 18f }
         }
         val ch = w.child
         for (e in eels) {

@@ -13,6 +13,7 @@ import android.view.View
 import com.zepinto.apneia.sim.Bot
 import com.zepinto.apneia.sim.Input
 import com.zepinto.apneia.sim.Sound
+import com.zepinto.apneia.sim.VillageAct
 import com.zepinto.apneia.sim.World
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -213,6 +214,14 @@ class GameView(context: Context, private val audio: Audio) : View(context) {
             val p = (clock * 0.6f) % 1f
             ring.alpha = (170 * sin(p * Math.PI.toFloat())).toInt().coerceIn(0, 255)
             c.drawCircle(width * 0.16f + p * 60 * dp, height * 0.68f, 20 * dp, ring)
+        }
+        (world.act as? VillageAct)?.let { a ->
+            if (a.ray && a.eels.any { it.fear <= 0f }) {
+                // In the moonbeam: the holding thumb slides to turn the light.
+                val p = (clock * 0.6f) % 1f
+                ring.alpha = (190 * sin(p * Math.PI.toFloat())).toInt().coerceIn(0, 255)
+                c.drawCircle(width * 0.76f + p * 70 * dp, height * 0.66f + p * 22 * dp, 20 * dp, ring)
+            }
         }
         if (!input.hold && world.child.hug == null && world.child.y > 1f && world.reachable() > 0) {
             // Something can be held.

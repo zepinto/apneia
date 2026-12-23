@@ -461,8 +461,8 @@ class Painter(private val deep: Boolean = true) {
         if (p.afloat && !was) {
             // Coming up fast, head and shoulders break through before the water takes them again.
             if (ch.vy < -0.5f) p.sinkV += ch.vy * 1.1f
-            splash(ch.x + ch.vx * 0.05f, lv, 0.03f + 0.025f * minOf(2.2f, abs(ch.vy)), (4 + 6 * minOf(2.2f, abs(ch.vy))).toInt())
-        } else if (was && wet && ch.vy > 0.5f) { splash(ch.x, lv, 0.07f, 7); puff(ch.x - ch.facing * 0.1f, ch.y + 0.3f, 9) }
+            splash(ch.x + ch.vx * 0.05f, lv, 0.025f + 0.02f * minOf(2.2f, abs(ch.vy)), (4 + 6 * minOf(2.2f, abs(ch.vy))).toInt())
+        } else if (was && wet && ch.vy > 0.5f) { splash(ch.x, lv, 0.038f, 6); puff(ch.x - ch.facing * 0.1f, ch.y + 0.3f, 9) }
 
         val up = maxOf(0f, -sin(p.ang))
         val want = when {
@@ -477,7 +477,7 @@ class Painter(private val deep: Boolean = true) {
         val fast = p.afloat && abs(ch.vx) > 0.5f && abs(ch.vy) < 0.5f && ch.hug == null
         p.crawl += ((if (fast) 1f else 0f) - p.crawl) * (1 - exp(-dt * 6f))
         val push = if (p.afloat) (ch.vx / 2.1f).coerceIn(-1f, 1f) else 0f
-        wake += (push - wake) * (1 - exp(-dt * (if (p.afloat) 2.2f else 4f)))
+        wake += ((if (p.diving) 0f else push) - wake) * (1 - exp(-dt * (if (p.afloat && !p.diving) 2.2f else 6f)))
         if (p.afloat) { wakeLevel = lv; wakeX = ch.x + (if (wake >= 0f) 0.85f else -0.85f) }
         val before = p.stroke
         p.stroke += dt * (1.2f + minOf(2.2f, abs(ch.vx)) * 1.7f)
@@ -514,7 +514,9 @@ class Painter(private val deep: Boolean = true) {
         val wantH = if (ending >= 0f) (if (ice) 13f else 22f) else 9.5f
         viewH += (wantH - viewH) * (1 - exp(-dt * (if (ending >= 0f) 0.35f else 2f)))
         val k = 1 - exp(-dt * 1.9f)
-        camX += (ch.x + ch.facing * 1.1f + ch.vx * 0.7f + (if (ending >= 0f && !ice) 7f else 0f) - camX) * k
+        // Along the light, to see whom it reaches.
+        val along = (world.act as? VillageAct)?.let { if (it.ray) ((it.ex - it.rx) * 0.4f).coerceIn(-6f, 6.5f) else 0f } ?: 0f
+        camX += (ch.x + ch.facing * 1.1f + ch.vx * 0.7f + along + (if (ending >= 0f && !ice) 7f else 0f) - camX) * k
         shake = maxOf(0f, shake - dt * 1.2f)
         camX += sin(t * 71f) * shake * 0.09f
         camY += sin(t * 83f) * shake * 0.09f

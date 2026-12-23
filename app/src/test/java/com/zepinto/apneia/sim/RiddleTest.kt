@@ -146,6 +146,16 @@ class RiddleTest {
 
     @Test fun eelsStrikeInTheDark() = assertTrue(village(2, Go(66f, 14.8f), Go(61f, 14f), Go(58f, 13.5f)).let { it.died && it.minLungs > 1f })
 
+    @Test fun anySlantDownTheCorridorReachesAllTheEels() {
+        for (y in listOf(10.7f, 11f, 12f, 13.3f)) for (deg in listOf(5, 12, 25, 40)) {
+            val w = World(Village.level()); w.respawn(1, true)
+            w.child.x = Village.BEAM_X - 0.42f; w.child.y = y; w.child.hug = Bubble(43.7f, y, 40f)
+            val a = Math.toRadians(deg.toDouble())
+            w.step(Input(hold = true, aimX = kotlin.math.cos(a).toFloat(), aimY = kotlin.math.sin(a).toFloat()))
+            assertTrue("height $y, $deg degrees", (w.act as VillageAct).eels.all { it.fear > 0f })
+        }
+    }
+
     @Test fun aLevelMirrorDoesNotReachTheEels() {
         val w = World(Village.level()).apply { respawn(2, true) }
         w.child.x = Village.BEAM_X - 0.42f; w.child.y = 11f; w.child.hug = Bubble(43.7f, 11f, 40f)
